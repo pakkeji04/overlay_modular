@@ -1,0 +1,2922 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TikTok Studio · Editor de Overlay + Control Multi-Mod</title>
+  <script src="https://unpkg.com/mqtt@5.10.2/dist/mqtt.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Audiowide&family=Bangers&family=Bebas+Neue&family=Black+Ops+One&family=Caveat:wght@700&family=Chakra+Petch:wght@500;700&family=Creepster&family=Fredoka:wght@500;700&family=Inter:wght@400;600;800&family=Lobster&family=Luckiest+Guy&family=Montserrat:wght@500;800&family=Orbitron:wght@600;800&family=Oswald:wght@500;700&family=Pacifico&family=Passion+One:wght@700&family=Permanent+Marker&family=Playfair+Display:wght@700&family=Poppins:wght@500;800&family=Press+Start+2P&family=Rajdhani:wght@600;700&family=Righteous&family=Roboto+Mono:wght@500;700&family=Russo+One&family=Silkscreen:wght@400;700&family=Teko:wght@500;700&family=VT323&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg0:#070b14; --bg1:#0c1220; --bg2:#111a2e; --bg3:#18233d; --line:#22304d; --line2:#2d3f63;
+      --tx:#e6edf8; --tx2:#9db0cf; --tx3:#6b7fa3; --ac:#38bdf8; --ac2:#6366f1; --ok:#34d399; --warn:#fbbf24; --bad:#fb7185;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg0); color: var(--tx); font-size: 13px; }
+    body.mode-overlay { background: transparent !important; overflow: hidden !important; width: 100vw; height: 100vh; pointer-events: none; }
+    .hidden { display: none !important; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+
+    .btn { background: var(--bg3); border: 1px solid var(--line2); border-radius: 8px; padding: 5px 10px; font-weight: 600; color: var(--tx); transition: background .12s, border-color .12s; }
+    .btn:hover { background: #20305a; border-color: #3d5589; }
+    .btn:disabled { opacity: .4; cursor: default; }
+    .btn.pri { background: linear-gradient(135deg, #0ea5e9, #6366f1); border-color: transparent; color: #fff; }
+    .btn.pri:hover { filter: brightness(1.12); }
+    .btn.ok { background: #059669; border-color: transparent; color: #fff; }
+    .btn.ok:hover { background: #10b981; }
+    .btn.bad { background: rgba(244,63,94,.15); border-color: rgba(244,63,94,.45); color: #fda4af; }
+    .btn.bad:hover { background: rgba(244,63,94,.28); }
+    .btn.sm { padding: 2px 7px; font-size: 12px; border-radius: 6px; }
+    .btn.on { background: #0369a1; border-color: #38bdf8; color: #fff; }
+    .fld { background: var(--bg0); border: 1px solid var(--line2); border-radius: 7px; padding: 5px 8px; width: 100%; min-width: 0; }
+    .fld:focus { outline: none; border-color: var(--ac); }
+    textarea.fld { resize: vertical; min-height: 54px; }
+    input[type=color] { padding: 0; width: 34px; height: 28px; border: 1px solid var(--line2); border-radius: 6px; background: var(--bg0); }
+    input[type=range] { width: 100%; accent-color: var(--ac); }
+    input[type=checkbox] { accent-color: var(--ac); }
+    .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid; }
+    .pill.ok { background: rgba(52,211,153,.15); color: #6ee7b7; border-color: rgba(52,211,153,.4); }
+    .pill.warn { background: rgba(251,191,36,.15); color: #fcd34d; border-color: rgba(251,191,36,.4); }
+    .pill.bad { background: rgba(251,113,133,.15); color: #fda4af; border-color: rgba(251,113,133,.4); }
+    .pill.info { background: rgba(56,189,248,.15); color: #7dd3fc; border-color: rgba(56,189,248,.4); }
+    .muted { color: var(--tx2); } .dim { color: var(--tx3); }
+    .row { display: flex; align-items: center; gap: 8px; }
+    .wrap { flex-wrap: wrap; }
+    .grow { flex: 1; min-width: 0; }
+
+    #controlRoot { min-height: 100vh; display: flex; flex-direction: column; }
+    .topbar { background: var(--bg1); border-bottom: 1px solid var(--line); padding: 8px 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 50; }
+    .logo { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #0ea5e9, #6366f1); display: grid; place-items: center; font-weight: 800; color: #fff; }
+    .banner { background: rgba(251,191,36,.12); border-bottom: 1px solid rgba(251,191,36,.4); padding: 7px 14px; color: #fde68a; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+    .workspace { flex: 1; display: grid; grid-template-columns: 320px minmax(0, 1fr) 340px; gap: 12px; padding: 12px; align-items: start; max-width: 2000px; width: 100%; margin: 0 auto; }
+    .panel { background: var(--bg1); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+    .side { position: sticky; top: 58px; max-height: calc(100vh - 70px); display: flex; flex-direction: column; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); background: var(--bg2); }
+    .tab-btn { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 4px; color: var(--tx3); font-weight: 700; font-size: 12px; position: relative; }
+    .tab-btn:hover { color: var(--tx); }
+    .tab-btn.active { color: #7dd3fc; border-bottom-color: var(--ac); background: var(--bg1); }
+    .tab-panel { padding: 10px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+    .badge-dot { position: absolute; top: 2px; right: 8px; background: var(--warn); color: #111; border-radius: 999px; font-size: 10px; padding: 0 5px; font-weight: 800; }
+    .center { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .toolbar { padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .toolbar .sep { width: 1px; height: 22px; background: var(--line2); margin: 0 3px; }
+    .stage-wrap { padding: 10px; display: flex; justify-content: center; background: #05080f; }
+    #stageBox { position: relative; overflow: hidden; border: 1px solid var(--line2); border-radius: 6px; background: #0b1224; width: 100%; max-height: calc(100vh - 230px); touch-action: none; user-select: none; }
+    #stageBox.portrait { width: auto; height: calc(100vh - 240px); max-height: none; }
+    #stageBox.bg-grid { background: linear-gradient(#ffffff14 1px, transparent 1px) 0 0 / 40px 40px, linear-gradient(90deg, #ffffff14 1px, transparent 1px) 0 0 / 40px 40px, #0b1224; }
+    #stageBox.bg-sunset { background: linear-gradient(160deg, #1e1b4b, #7c2d62 55%, #f97316); }
+    #stageBox.bg-forest { background: linear-gradient(180deg, #7dd3fc 0 38%, #4d7c0f 38% 62%, #3f2d1d 62%); }
+    #stageBox.bg-checker { background: conic-gradient(#94a3b8 25%, #e2e8f0 0 50%, #94a3b8 0 75%, #e2e8f0 0) 0 0 / 40px 40px, #cbd5e1; }
+    #stageBox.bg-black { background: #000; }
+    #stageBox.placing { cursor: crosshair; }
+    
+    #bgLayer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: var(--bgo, 1); }
+    #bgLayer .bgmedia { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: var(--bgfit, cover);
+      transform: translate(var(--bgx, 0%), var(--bgy, 0%)) scale(var(--bgz, 1)); transform-origin: 50% 50%; }
+    #bgLayer .bgmedia.mirror { transform: translate(var(--bgx, 0%), var(--bgy, 0%)) scale(calc(var(--bgz, 1) * -1), var(--bgz, 1)); }
+    .bgpanel { margin: 0 10px 8px; padding: 8px 10px; border: 1px solid var(--line2); border-radius: 10px; background: var(--bg1); display: flex; flex-direction: column; gap: 7px; }
+    .bgpanel .bgsliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 14px; align-items: center; }
+    .bgpanel .bgsliders label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--tx3); }
+    .bgpanel .bgsliders label b { color: #7dd3fc; font-family: monospace; font-weight: 700; }
+    
+    #stageBox.clean .gridlayer, #stageBox.clean .guide { display: none !important; }
+    #stageBox.clean .editor .wg.selected::after { display: none; }
+    #stageBox.clean .editor .wg.ghost { display: none; }
+    .guide { position: absolute; background: rgba(250, 204, 21, .75); pointer-events: none; z-index: 99999; display: none; }
+    .guide.v { top: 0; bottom: 0; width: 1px; left: 50%; } .guide.h { left: 0; right: 0; height: 1px; top: 50%; }
+    .gridlayer { position: absolute; inset: 0; pointer-events: none; z-index: 99998; display: none;
+      background: linear-gradient(#ffffff2a 1px, transparent 1px) 0 0 / 5% 5%, linear-gradient(90deg, #ffffff2a 1px, transparent 1px) 0 0 / 5% 5%; }
+    .hint { padding: 0 12px 10px; color: var(--tx3); font-size: 12px; }
+
+    .layer { display: flex; align-items: center; gap: 6px; padding: 5px 7px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg2); cursor: pointer; }
+    .layer:hover { border-color: var(--line2); }
+    .layer.sel { border-color: var(--ac); background: #0f2744; }
+    .layer .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+    .layer .ic { width: 22px; text-align: center; font-size: 16px; }
+    .layer.off .nm, .layer.off .ic { opacity: .45; }
+    .mini { background: var(--bg3); border: 1px solid var(--line2); border-radius: 6px; padding: 1px 6px; font-weight: 800; min-width: 24px; line-height: 1.5; }
+    .mini:hover { border-color: var(--ac); }
+    .preset { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; padding: 7px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg2); }
+    .preset:hover { border-color: var(--ac); background: #0f2744; }
+    .preset b { font-size: 12px; } .preset span { font-size: 11px; color: var(--tx3); }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .chip { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line2); background: var(--bg2); font-size: 11px; font-weight: 700; color: var(--tx2); }
+    .chip.on { background: #0369a1; color: #fff; border-color: #38bdf8; }
+    .asset { position: relative; border: 1px solid var(--line); border-radius: 10px; background: var(--bg2); padding: 4px; display: flex; flex-direction: column; gap: 3px; }
+    .asset img { width: 100%; height: 70px; object-fit: contain; background: repeating-conic-gradient(#1b2640 0 25%, #131b30 0 50%) 0 0 / 14px 14px; border-radius: 6px; }
+    .asset .nm { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tx2); }
+    .dropzone { border: 2px dashed var(--line2); border-radius: 12px; padding: 14px; text-align: center; color: var(--tx2); }
+    .dropzone.over { border-color: var(--ac); background: #0f2744; }
+    .sfx { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .sfx:hover { border-color: var(--ac); } .sfx .e { font-size: 20px; }
+    .spam { border: 1px solid var(--line2); border-radius: 10px; padding: 8px; background: var(--bg2); }
+    .spam.pending { border-color: rgba(251,191,36,.6); background: rgba(251,191,36,.08); animation: pulseBorder 2.2s infinite; }
+    .spam.muted { border-color: rgba(52,211,153,.4); opacity: .8; } .spam.escalated { border-color: rgba(251,113,133,.4); opacity: .8; } .spam.dismissed { opacity: .6; }
+    @keyframes pulseBorder { 0%,100% { box-shadow: 0 0 0 0 rgba(245,158,11,.45); } 50% { box-shadow: 0 0 0 7px rgba(245,158,11,0); } }
+    .msgbox { margin-top: 5px; padding: 5px 7px; border-radius: 7px; background: var(--bg0); font-family: ui-monospace, monospace; word-break: break-word; }
+
+    #inspector { padding: 0; overflow-y: auto; max-height: calc(100vh - 70px); }
+    .insp-head { padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--bg2); display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 2; }
+    details.sec { border-bottom: 1px solid var(--line); }
+    details.sec > summary { cursor: pointer; padding: 9px 12px; font-weight: 800; color: #93c5fd; list-style: none; user-select: none; }
+    details.sec > summary::before { content: '▸ '; } details.sec[open] > summary::before { content: '▾ '; }
+    .sec-body { padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .f { display: flex; flex-direction: column; gap: 3px; }
+    .f > label { color: var(--tx2); font-size: 11px; font-weight: 700; display: flex; justify-content: space-between; gap: 6px; }
+    .f .inl { display: flex; gap: 6px; align-items: center; }
+    .f .inl .num { width: 70px; flex: none; }
+    .f2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .reset { background: none; border: 0; color: var(--tx3); font-size: 11px; padding: 0; text-decoration: underline; }
+    .listrow { display: flex; gap: 5px; align-items: center; margin-bottom: 4px; }
+    .poscell { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; width: 84px; }
+    .poscell button { height: 20px; background: var(--bg3); border: 1px solid var(--line2); border-radius: 4px; padding: 0; }
+    .poscell button:hover { background: var(--ac); }
+    .empty { text-align: center; padding: 26px 14px; color: var(--tx3); border: 1px dashed var(--line2); border-radius: 12px; margin: 12px; }
+    .fontsample { padding: 6px 8px; border-radius: 6px; background: var(--bg0); border: 1px solid var(--line); font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .vstage { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; pointer-events: none; }
+    #overlayRoot { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+    .wg { position: absolute; will-change: transform; width: max-content; }
+    .wg-in { display: block; }
+    .wg-body { display: block; position: relative; box-sizing: border-box; }
+    .editor .wg { pointer-events: auto; cursor: grab; }
+    .editor .wg.dragging { cursor: grabbing; }
+    .editor .wg.ghost { opacity: .32 !important; outline: 2px dashed #94a3b8; outline-offset: 4px; }
+    .editor .wg.selected::after { content: ''; position: absolute; inset: -8px; border: 2px solid #38bdf8; border-radius: 6px; pointer-events: none; box-shadow: 0 0 0 1px #0004; }
+    .anchor-dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #38bdf8; border: 2px solid #fff; z-index: 99999; pointer-events: none; display: none; }
+
+    .w-row { display: flex; align-items: center; gap: .35em; white-space: nowrap; }
+    .w-col { display: flex; flex-direction: column; gap: .3em; }
+    .w-lab { font-size: 18px; letter-spacing: .12em; text-transform: uppercase; font-weight: 800; opacity: .95; }
+    .w-big { font-size: 64px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .w-ico { font-size: 56px; line-height: 1; }
+    .w-ico img { height: 1em; width: auto; max-width: 2em; object-fit: contain; display: block; }
+    .w-txt { white-space: pre-wrap; word-break: break-word; }
+    .w-img { display: block; max-width: 100%; height: auto; }
+    .bar { position: relative; height: 26px; border-radius: 999px; background: rgba(255,255,255,.14); overflow: hidden; }
+    .bar > i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; transition: width .45s cubic-bezier(.2,.8,.2,1); }
+    .bar.striped > i { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.22) 0 10px, transparent 10px 20px) !important; background-blend-mode: overlay; animation: stripes 1.2s linear infinite; background-size: 28px 28px; }
+    @keyframes stripes { from { background-position: 0 0; } to { background-position: 28px 0; } }
+    .bar > b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 16px; font-weight: 800; text-shadow: 0 1px 3px #000a; color: #fff; }
+    .opt { margin: 7px 0; } .opt .top { display: flex; justify-content: space-between; gap: 18px; font-size: 22px; font-weight: 700; margin-bottom: 3px; }
+    .opt.lead .top { color: var(--wa); }
+    .tm.end { animation: blink 0.8s steps(2) infinite; }
+    .heart { transition: transform .2s; display: inline-block; } .heart.off { opacity: .35; filter: grayscale(1); }
+    .ck { display: flex; gap: .5em; align-items: center; font-size: 26px; margin: 5px 0; }
+    .ck .box { width: 1em; height: 1em; border: 3px solid currentColor; border-radius: 6px; display: grid; place-items: center; font-size: 22px; line-height: 1; flex: none; }
+    .ck.done .t { text-decoration: line-through; opacity: .6; }
+    .ck.done .box { background: var(--wa); color: #000; border-color: var(--wa); }
+    .sc-side { text-align: center; min-width: 150px; } .sc-name { font-size: 20px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; } .sc-num { font-size: 84px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+    .sc-vs { font-size: 26px; font-weight: 800; opacity: .8; }
+    .kda-n { font-size: 56px; font-weight: 800; line-height: 1; } .kda-l { font-size: 14px; letter-spacing: .15em; opacity: .85; font-weight: 800; }
+    .toast { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); padding: 8px 22px; border-radius: 999px; background: rgba(14,165,233,.95); color: #04121f; font-weight: 800; font-size: 26px; box-shadow: 0 6px 22px #0007; }
+    .w-frame-box { position: relative; overflow: hidden; display: block; }
+    .w-iframe { border: 0; display: block; background: transparent; transform-origin: 0 0; }
+    .editor .w-iframe { pointer-events: none !important; }
+    .w-frame-empty { display: grid; place-items: center; text-align: center; padding: 14px; border: 3px dashed #94a3b8; border-radius: 12px; opacity: .65; font-size: 22px; font-weight: 700; }
+    textarea.code-fld { font-family: 'Roboto Mono', ui-monospace, monospace; font-size: 11.5px; line-height: 1.45; min-height: 130px; tab-size: 2; white-space: pre; overflow-wrap: normal; overflow-x: auto; }
+    .fmt-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(56,189,248,.14); color: #7dd3fc; border: 1px solid rgba(56,189,248,.35); }
+    .code-help { font-size: 11px; color: var(--tx2); background: var(--bg0); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; line-height: 1.5; }
+    .code-help code { color: #7dd3fc; font-family: 'Roboto Mono', ui-monospace, monospace; }
+
+    @keyframes aFade { from { opacity: 0 } to { opacity: 1 } }
+    @keyframes aPop { 0% { opacity: 0; transform: scale(.4) } 70% { transform: scale(1.08) } 100% { opacity: 1; transform: scale(1) } }
+    @keyframes aUp { from { opacity: 0; transform: translateY(60px) } to { opacity: 1; transform: none } }
+    @keyframes aDown { from { opacity: 0; transform: translateY(-60px) } to { opacity: 1; transform: none } }
+    @keyframes aLeft { from { opacity: 0; transform: translateX(-90px) } to { opacity: 1; transform: none } }
+    @keyframes aRight { from { opacity: 0; transform: translateX(90px) } to { opacity: 1; transform: none } }
+    @keyframes aZoom { from { opacity: 0; transform: scale(2.2) } to { opacity: 1; transform: none } }
+    @keyframes aBounce { 0% { opacity: 0; transform: translateY(-140px) } 55% { opacity: 1; transform: translateY(18px) } 75% { transform: translateY(-9px) } 100% { transform: none } }
+    @keyframes aFlip { from { opacity: 0; transform: perspective(600px) rotateY(90deg) } to { opacity: 1; transform: perspective(600px) rotateY(0) } }
+    .ai-fade { animation: aFade .5s both } .ai-pop { animation: aPop .5s both } .ai-up { animation: aUp .55s both } .ai-down { animation: aDown .55s both }
+    .ai-left { animation: aLeft .55s both } .ai-right { animation: aRight .55s both } .ai-zoom { animation: aZoom .5s both } .ai-bounce { animation: aBounce .85s both } .ai-flip { animation: aFlip .6s both }
+    
+    @keyframes lPulse { 0%,100% { transform: scale(1) } 50% { transform: scale(1.06) } }
+    @keyframes lFloat { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-12px) } }
+    @keyframes lGlow { 0%,100% { filter: var(--shf) brightness(1) } 50% { filter: var(--shf) brightness(1.35) saturate(1.3) } }
+    @keyframes lShake { 0%,100% { transform: translateX(0) } 20% { transform: translateX(-6px) } 40% { transform: translateX(6px) } 60% { transform: translateX(-4px) } 80% { transform: translateX(4px) } }
+    @keyframes lWobble { 0%,100% { transform: rotate(-2.5deg) } 50% { transform: rotate(2.5deg) } }
+    @keyframes blink { 50% { opacity: .25 } }
+    @keyframes lSpin { to { transform: rotate(360deg) } }
+    .al-pulse { animation: lPulse 1.6s ease-in-out infinite } .al-float { animation: lFloat 3s ease-in-out infinite } .al-glow { animation: lGlow 2s ease-in-out infinite }
+    .al-shake { animation: lShake 1.1s ease-in-out infinite } .al-wobble { animation: lWobble 2s ease-in-out infinite } .al-blink { animation: blink 1.2s ease-in-out infinite } .al-spin { animation: lSpin 6s linear infinite }
+    @keyframes bump { 0% { transform: scale(1) } 35% { transform: scale(1.08) } 100% { transform: scale(1) } }
+    .bump { animation: bump .32s ease-out; }
+
+    @media (max-width: 1280px) { .workspace { grid-template-columns: 300px minmax(0, 1fr); } .inspector-col { grid-column: 1 / -1; } .side { position: static; max-height: none; } #inspector { max-height: none; } }
+    @media (max-width: 800px) { .workspace { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div id="overlayRoot" class="hidden"><div id="liveStage" class="vstage"></div></div>
+  <div id="controlRoot" class="hidden">
+    <header class="topbar">
+      <div class="row">
+        <div class="logo">TS</div>
+        <div>
+          <div style="font-weight:800;font-size:15px">TikTok Studio · Editor de Overlay</div>
+          <div class="dim" style="font-size:11px">Widgets libres · Multi-Mod · Spam en vivo</div>
+        </div>
+      </div>
+      <div class="row wrap" style="gap:6px">
+        <span id="mqttBadge" class="pill warn">Conectando MQTT...</span>
+        <span id="presenceBadge" class="pill ok" title="Moderadores activos en esta sala">👥 1 mod conectado</span>
+        <input id="modNameInput" class="fld" style="width:130px" type="text" placeholder="Tu apodo de Mod" maxlength="30" />
+        <input id="roomCodeInput" class="fld" style="width:200px" type="text" title="Código de sala" maxlength="64" />
+        <button id="reconnectRoomBtn" class="btn pri">Conectar</button>
+        <button id="copyOverlayUrlBtn" class="btn" title="Sigue el formato activo del editor">📋 Copiar URL Overlay</button>
+        <button id="copyUrl169Btn" class="btn sm" title="URL fija en formato horizontal 16:9">16:9</button>
+        <button id="copyUrl916Btn" class="btn sm" title="URL fija en formato vertical 9:16">9:16</button>
+      </div>
+    </header>
+
+    <div id="conflictBanner" class="banner hidden">
+      <span id="conflictBannerText">Otro moderador actualizó el overlay en vivo mientras editabas un borrador.</span>
+      <span class="row">
+        <button id="syncFromLiveBtn" class="btn sm" style="background:#f59e0b;color:#111;border:0">Sincronizar con Vivo</button>
+        <button id="dismissConflictBtn" class="btn sm">Mantener mi borrador</button>
+      </span>
+    </div>
+
+    <main class="workspace">
+      <aside class="panel side">
+        <nav class="tabs" id="leftTabs">
+          <button class="tab-btn active" data-tab="layers">🧱 Capas</button>
+          <button class="tab-btn" data-tab="presets">✨ Presets</button>
+          <button class="tab-btn" data-tab="images">🖼️ Imágenes</button>
+          <button class="tab-btn" data-tab="spam">🚨 Spam <span id="spamUnreadBadge" class="badge-dot hidden">0</span></button>
+          <button class="tab-btn" data-tab="sounds">🔊 Sonidos</button>
+        </nav>
+
+        <div id="tab-layers" class="tab-panel">
+          <div class="row"><button id="addWidgetBtn" class="btn pri grow">＋ Añadir widget / preset</button></div>
+          <div id="layerList" style="display:flex;flex-direction:column;gap:5px"></div>
+          <div class="row wrap">
+            <button id="showAllBtn" class="btn sm">👁️ Mostrar todos</button>
+            <button id="hideAllBtn" class="btn sm">🙈 Ocultar todos</button>
+            <button id="clearDraftBtn" class="btn sm bad">🗑️ Vaciar lienzo</button>
+          </div>
+        </div>
+
+        <div id="tab-presets" class="tab-panel hidden">
+          <input id="presetSearch" class="fld" type="search" placeholder="Buscar preset: muertes, votación, minecraft..." />
+          <div id="presetChips" class="chips"></div>
+          <div id="packSection">
+            <div class="muted" style="font-weight:800;margin-bottom:4px">📦 Packs por juego (varios widgets a la vez)</div>
+            <div id="packGrid" class="grid2"></div>
+          </div>
+          <div class="muted" style="font-weight:800">🧩 Widgets individuales</div>
+          <div id="presetGrid" class="grid2"></div>
+          <div id="userPresetSection">
+            <div class="muted" style="font-weight:800;margin:4px 0">⭐ Mis presets</div>
+            <div id="userPresetGrid" class="grid2"></div>
+            <div class="row" style="margin-top:6px">
+              <button id="exportPresetsBtn" class="btn sm">⬇️ Exportar</button>
+              <button id="importPresetsBtn" class="btn sm">⬆️ Importar</button>
+            </div>
+            <textarea id="presetJson" class="fld hidden" placeholder="Pega aquí el JSON de presets y pulsa Importar otra vez"></textarea>
+          </div>
+        </div>
+
+        <div id="tab-images" class="tab-panel hidden">
+          <div id="assetDrop" class="dropzone">
+            <div style="font-size:26px">🖼️</div>
+            <div><b>Sube tus imágenes</b> (PNG, JPG, WEBP, GIF)</div>
+            <div class="dim" style="font-size:11px;margin:3px 0 8px">Se optimizan automáticamente y se envían al overlay por MQTT.</div>
+            <input id="assetUploadInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple class="hidden" />
+            <button id="assetPickBtn" class="btn pri">Elegir archivos</button>
+          </div>
+          <div id="assetStatus" class="dim" style="font-size:12px"></div>
+          <div id="assetGrid" class="grid2"></div>
+          <button id="resendAssetsBtn" class="btn sm">📡 Reenviar todas al overlay</button>
+        </div>
+
+        <div id="tab-spam" class="tab-panel hidden">
+          <div class="row wrap" style="justify-content:space-between">
+            <div><b>Spam (TikTok LIVE)</b><div class="dim" style="font-size:11px">Solo visible aquí; sincronizado con Discord.</div></div>
+            <div class="row" style="font-size:12px">
+              <label class="row" style="gap:4px"><input id="spamPingToggle" type="checkbox" checked /> Aviso</label>
+              <button id="testSpamBtn" class="btn sm">🧪 Probar</button>
+            </div>
+          </div>
+          <div id="spamAlertsContainer" style="display:flex;flex-direction:column;gap:7px"></div>
+        </div>
+
+        <div id="tab-sounds" class="tab-panel hidden">
+          <div class="row panel" style="padding:8px;border-radius:10px">
+            <span class="muted" style="font-weight:700">Volumen</span>
+            <input id="masterVolumeSlider" type="range" min="0" max="100" value="80" />
+            <span id="masterVolumeLabel" style="font-family:monospace;color:#7dd3fc;width:40px;text-align:right">80%</span>
+          </div>
+          <div id="soundGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"></div>
+        </div>
+      </aside>
+      <section class="center">
+        <div class="panel">
+          <div class="toolbar">
+            <button data-aspect="16:9" class="btn sm aspect-btn on" title="Horizontal 1920×1080">▭ 16:9</button>
+            <button data-aspect="9:16" class="btn sm aspect-btn" title="Vertical 1080×1920">▯ 9:16</button>
+            <span class="sep"></span>
+            <button id="placeToggle" class="btn sm on" title="Un clic (o arrastre) en el lienzo mueve el widget seleccionado">🎯 Clic = colocar</button>
+            <button id="snapToggle" class="btn sm on" title="Imán a centro y cuadrícula">🧲 Imán</button>
+            <button id="gridToggle" class="btn sm" title="Mostrar cuadrícula 5%">▦ Rejilla</button>
+            <button id="ghostToggle" class="btn sm on" title="Mostrar widgets ocultos como fantasma">👻 Ocultos</button>
+            <select id="bgSelect" class="fld" style="width:auto" title="Fondo de la vista previa (solo local)">
+              <option value="grid">Fondo: cuadrícula</option><option value="sunset">Fondo: atardecer</option>
+              <option value="forest">Fondo: juego</option><option value="checker">Fondo: tablero</option><option value="black">Fondo: negro</option>
+            </select>
+            <button id="bgToggleBtn" class="btn sm" title="Pon tu live (captura de pantalla, cámara, imagen o video) de fondo para ver cómo quedará">🎬 Fondo en vivo</button>
+            <button id="cleanToggle" class="btn sm" title="Oculta cuadrícula, guías, selección y widgets ocultos para ver el resultado real">✨ Vista limpia</button>
+            <span class="sep"></span>
+            <button id="undoBtn" class="btn sm" title="Deshacer (Ctrl+Z)">↶</button>
+            <button id="redoBtn" class="btn sm" title="Rehacer (Ctrl+Y)">↷</button>
+            <span style="flex:1"></span>
+            <span id="draftStatusBadge" class="pill ok">Sincronizado (rev 0)</span>
+            <label class="row" style="gap:4px" title="Publica cada cambio al instante"><input id="autoApplyToggle" type="checkbox" /> Auto</label>
+            <button id="applyLiveBtn" class="btn ok" title="Ctrl+Enter">🚀 Aplicar al overlay</button>
+          </div>
+          <div id="bgPanel" class="bgpanel hidden">
+            <div class="row wrap" style="gap:6px">
+              <button id="bgScreenBtn" class="btn sm pri" title="Elige la ventana o pestaña donde tienes abierto tu live de TikTok">🖥️ Capturar pantalla / ventana / pestaña</button>
+              <button id="bgCamBtn" class="btn sm" title="Cámara física o 'OBS Virtual Camera'">📷 Cámara / OBS Virtual Cam</button>
+              <select id="bgCamSelect" class="fld hidden" style="width:auto;max-width:210px" title="Elegir cámara"></select>
+              <button id="bgFileBtn" class="btn sm" title="Una captura de pantalla o un video de tu live (queda solo en tu navegador)">🖼️ Imagen o video</button>
+              <input id="bgFileInput" type="file" accept="image/*,video/*" class="hidden" />
+              <input id="bgUrlInput" class="fld" style="width:210px" maxlength="500" placeholder="https://… imagen, video o live web" />
+              <button id="bgUrlBtn" class="btn sm">Usar URL</button>
+              <button id="bgEmbedBtn" class="btn sm" title="Carga una página o reproductor web https:// en vivo detrás del lienzo">🌐 Live Web (iframe)</button>
+              <button id="bgMatchAspectBtn" class="btn sm pri hidden" title="Cambia el lienzo al formato detectado del live">📐 Ajustar formato al live</button>
+              <span style="flex:1"></span>
+              <button id="bgClearBtn" class="btn sm bad">✖ Quitar fondo</button>
+            </div>
+            <div class="bgsliders">
+              <label>Opacidad <b id="bgOpacityVal">100%</b><input id="bgOpacity" type="range" min="10" max="100" value="100" /></label>
+              <label>Zoom <b id="bgZoomVal">100%</b><input id="bgZoom" type="range" min="100" max="300" value="100" /></label>
+              <label>Mover horizontal <b id="bgXVal">0%</b><input id="bgX" type="range" min="-50" max="50" value="0" /></label>
+              <label>Mover vertical <b id="bgYVal">0%</b><input id="bgY" type="range" min="-50" max="50" value="0" /></label>
+              <label>Ajuste <b>&nbsp;</b>
+                <select id="bgFit" class="fld"><option value="cover">Rellenar (recorta)</option><option value="contain">Contener (barras)</option><option value="fill">Estirar</option></select>
+              </label>
+              <label class="row" style="flex-direction:row;gap:6px;align-items:center"><input id="bgMirror" type="checkbox" /> Espejo</label>
+              <label class="row" style="flex-direction:row;gap:6px;align-items:center"><input id="bgShow" type="checkbox" checked /> Mostrar fondo</label>
+            </div>
+            <div id="bgStatus" class="hint" style="padding:0">Sin fondo. Abre tu live en otra ventana o pestaña y pulsa «Capturar». Solo lo ves tú: <b>no se envía al overlay ni al stream</b>.</div>
+          </div>
+          <div class="stage-wrap">
+            <div id="stageBox" class="bg-grid placing">
+              <div id="bgLayer" class="hidden"></div>
+              <div id="previewStage" class="vstage editor"></div>
+              <div id="gridLayer" class="gridlayer"></div>
+              <div id="guideV" class="guide v"></div><div id="guideH" class="guide h"></div>
+            </div>
+          </div>
+          <div class="hint row wrap" style="justify-content:space-between">
+            <span>Clic o arrastre en el lienzo = mueve el widget seleccionado · Flechas = ajuste fino (Shift ×5) · Supr = borrar · Ctrl+D = duplicar</span>
+            <span id="coordReadout" style="font-family:monospace">x — · y —</span>
+          </div>
+        </div>
+        <div class="panel row wrap" style="padding:8px 10px;justify-content:space-between">
+          <div class="row wrap"><span class="muted" style="font-weight:700">Mods en sala:</span><span id="activeModsList" class="row wrap" style="gap:5px"></span></div>
+          <span class="dim" style="font-size:11px">Las acciones rápidas (+1, votos, timer, ojo) se publican al instante; el resto, al “Aplicar”.</span>
+        </div>
+      </section>
+      <aside class="panel side inspector-col"><div id="inspector"></div></aside>
+    </main>
+  </div>
+
+  <script>
+(() => {
+"use strict";
+const params = new URLSearchParams(window.location.search);
+const MODE = params.get("mode") === "overlay" ? "overlay" : "control";
+const _reqAspect = (params.get("aspect") || params.get("format") || "").trim().toLowerCase();
+// Permite fijar un overlay independiente para horizontal (16:9) o vertical (9:16) en TikTok Studio/OBS.
+const FORCED_ASPECT = (_reqAspect === "9:16" || _reqAspect === "vertical") ? "9:16" : ((_reqAspect === "16:9" || _reqAspect === "horizontal") ? "16:9" : null);
+const ASPECTS = ["16:9", "9:16"];
+const DEFAULT_ROOM = "fortnite-tiktok-cofres-8492a";
+// Solo caracteres seguros: "#", "+" y "/" en el código de sala serían comodines/niveles de tópico MQTT.
+const ROOM_RE = /^[A-Za-z0-9_-]{1,64}$/;
+// Si la página la sirve el bot (src/local_server.py), este inyecta window.TS_SERVER y no hace falta broker MQTT.
+const SERVER_CFG = (window.TS_SERVER && typeof window.TS_SERVER === "object") ? window.TS_SERVER : {};
+const requestedRoom = (params.get("room") || (typeof SERVER_CFG.room === "string" ? SERVER_CFG.room : "") || DEFAULT_ROOM).trim();
+const INITIAL_ROOM = ROOM_RE.test(requestedRoom) ? requestedRoom : DEFAULT_ROOM;
+if (INITIAL_ROOM !== requestedRoom) console.warn("Código de sala inválido; usando el predeterminado.");
+const TOPIC_PREFIX = typeof SERVER_CFG.prefix === "string" && /^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+){0,6}$/.test(SERVER_CFG.prefix) ? SERVER_CFG.prefix : "tiktok_studio/fortnite_chests/v1";
+const LOCAL_TOKEN = (params.get("token") || "").slice(0, 200);
+const _reqServer = (params.get("server") || "").trim();
+const _servedByBot = SERVER_CFG.transport === "local";
+const LOCAL_WS_URL = (_reqServer.length <= 300 && /^wss?:\/\/[^\s]+$/i.test(_reqServer)) ? _reqServer
+  : (_servedByBot ? `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}/ws` : "");
+const _reqTransport = (params.get("transport") || "").toLowerCase();
+const TRANSPORT = ["local", "mqtt", "both"].includes(_reqTransport) ? _reqTransport
+  : (LOCAL_WS_URL ? (_servedByBot && SERVER_CFG.mqtt === true ? "both" : "local") : "mqtt");
+const USE_LOCAL = TRANSPORT !== "mqtt" && !!LOCAL_WS_URL;
+const USE_MQTT = TRANSPORT !== "local" || !USE_LOCAL;
+const SESSION_ID = (window.crypto && crypto.randomUUID)
+  ? `${MODE}_${crypto.randomUUID().slice(0, 10)}`
+  : `${MODE}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+// Se conecta a LOS DOS brokers a la vez: así el overlay y el panel se ven aunque uno de ellos esté caído.
+const BROKERS = [
+  { url: "wss://broker.emqx.io:8084/mqtt", name: "EMQX" },
+  { url: "wss://broker.hivemq.com:8884/mqtt", name: "HiveMQ" }
+];
+const TRANSPORTS = [
+  ...(USE_LOCAL ? [{ url: LOCAL_TOKEN ? `${LOCAL_WS_URL}${LOCAL_WS_URL.includes("?") ? "&" : "?"}token=${encodeURIComponent(LOCAL_TOKEN)}` : LOCAL_WS_URL, name: "Servidor local", local: true }] : []),
+  ...(USE_MQTT ? BROKERS : [])
+];
+const MAX_CLOCK_SKEW_MS = 60000;
+const MAX_WIDGETS = 60;
+const MAX_ASSETS = 24;
+const MAX_ASSET_CHARS = 400000;
+const ID_RE = /^[A-Za-z0-9_-]{1,24}$/;
+const KEY_RE = /^[a-z0-9_-]{1,24}$/;
+const HEX_RE = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+const ASSET_REF_RE = /^asset:[a-z0-9]{4,20}$/;
+const DATA_URI_RE = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+
+const SOUND_ITEMS = [
+  { id: "whip", cmd: "!latigo", label: "Látigo", emoji: "⚡", freq: 620 },
+  { id: "cat", cmd: "!gato", label: "Gato", emoji: "🐱", freq: 880 },
+  { id: "boom", cmd: "!boom", label: "Vine Boom", emoji: "💥", freq: 95 },
+  { id: "yamete", cmd: "!yamete", label: "Yamete", emoji: "😳", freq: 740 },
+  { id: "rizz", cmd: "!rizz", label: "Rizz", emoji: "😎", freq: 330 },
+  { id: "objection", cmd: "!objection", label: "Objection!", emoji: "⚖️", freq: 520 },
+  { id: "nya", cmd: "!nya", label: "Nya", emoji: "🐾", freq: 920 },
+  { id: "pipe", cmd: "!tubo", label: "Tubo Metal", emoji: "🔧", freq: 410 },
+  { id: "maau", cmd: "!pendejo", label: "Pendejo", emoji: "🤡", freq: 260 },
+  { id: "tsundere", cmd: "!tsundere", label: "Tsundere", emoji: "💢", freq: 690 },
+  { id: "ara", cmd: "!ara", label: "Ara Ara", emoji: "✨", freq: 580 },
+  { id: "llorar", cmd: "!llorar", label: "Llorar", emoji: "😭", freq: 300 }
+];
+// Audios en la carpeta "sounds/" junto a index.html (GitHub Pages o el servidor del bot). Puedes cambiar
+// cualquier entrada por una URL https:// completa. Si un archivo no carga, suena un tono de respaldo.
+const SOUND_BASE_URL = "sounds/";
+const CUSTOM_AUDIO_URLS = Object.fromEntries(SOUND_ITEMS.map((s) => [s.id, `${SOUND_BASE_URL}${s.id}.mp3`]));
+const MAX_SIMULTANEOUS_SOUNDS = 4;
+const SPAM_STATUSES = ["pending", "muted", "escalated", "dismissed"];
+
+function clampNum(value, min, max, fallback) {
+  const n = typeof value === "string" && value.trim() === "" ? NaN : Number(value);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+function safeStr(value, max) { return typeof value === "string" ? value.slice(0, max) : ""; }
+function asObj(value) { return value && typeof value === "object" && !Array.isArray(value) ? value : {}; }
+function escapeHtml(str) {
+  return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function uid(prefix) { return `${prefix}${Math.random().toString(36).slice(2, 10)}`.slice(0, 24); }
+function hexToRgba(hex, alphaPct) {
+  let h = String(hex || "#000000").replace("#", "");
+  if (h.length === 3 || h.length === 4) h = h.split("").map((c) => c + c).join("");
+  const n = parseInt(h.slice(0, 6), 16);
+  const base = Number.isFinite(n) ? n : 0;
+  const a = clampNum(alphaPct, 0, 100, 100) / 100;
+  return `rgba(${(base >> 16) & 255},${(base >> 8) & 255},${base & 255},${a})`;
+}
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function hasOwn(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+
+const FONTS = [
+  ["inter", "Inter (limpia)", "'Inter',system-ui,sans-serif"],
+  ["montserrat", "Montserrat", "'Montserrat',sans-serif"],
+  ["poppins", "Poppins", "'Poppins',sans-serif"],
+  ["fredoka", "Fredoka (redondeada)", "'Fredoka',sans-serif"],
+  ["righteous", "Righteous", "'Righteous',sans-serif"],
+  ["bebas", "Bebas Neue", "'Bebas Neue',Impact,sans-serif"],
+  ["anton", "Anton", "'Anton',Impact,sans-serif"],
+  ["oswald", "Oswald", "'Oswald',sans-serif"],
+  ["teko", "Teko", "'Teko',sans-serif"],
+  ["russo", "Russo One", "'Russo One',sans-serif"],
+  ["passion", "Passion One", "'Passion One',sans-serif"],
+  ["chakra", "Chakra Petch", "'Chakra Petch',sans-serif"],
+  ["rajdhani", "Rajdhani", "'Rajdhani',sans-serif"],
+  ["orbitron", "Orbitron (futurista)", "'Orbitron',sans-serif"],
+  ["audiowide", "Audiowide", "'Audiowide',sans-serif"],
+  ["pixel", "Press Start 2P (pixel)", "'Press Start 2P',monospace"],
+  ["silkscreen", "Silkscreen (pixel)", "'Silkscreen',monospace"],
+  ["vt323", "VT323 (terminal)", "'VT323',monospace"],
+  ["blackops", "Black Ops One", "'Black Ops One',Impact,sans-serif"],
+  ["luckiest", "Luckiest Guy", "'Luckiest Guy',cursive"],
+  ["bangers", "Bangers (cómic)", "'Bangers',cursive"],
+  ["marker", "Permanent Marker", "'Permanent Marker',cursive"],
+  ["creepster", "Creepster (terror)", "'Creepster',cursive"],
+  ["pacifico", "Pacifico (cursiva)", "'Pacifico',cursive"],
+  ["lobster", "Lobster", "'Lobster',cursive"],
+  ["caveat", "Caveat (manuscrita)", "'Caveat',cursive"],
+  ["playfair", "Playfair Display (serif)", "'Playfair Display',Georgia,serif"],
+  ["mono", "Roboto Mono", "'Roboto Mono',ui-monospace,monospace"],
+  ["impact", "Impact (sistema)", "Impact,'Arial Black',sans-serif"],
+  ["system", "Sistema", "system-ui,-apple-system,'Segoe UI',sans-serif"]
+];
+const FONT_BY_ID = Object.fromEntries(FONTS.map(([id, label, css]) => [id, { id, label, css }]));
+
+const THEME_BASE = {
+  font: "inter", color: "#ffffff", accent: "#38bdf8", bgMode: "none", bg: "#0f172a", bg2: "#1e293b", bgAlpha: 85,
+  borderW: 0, borderColor: null, radius: 0, outlineW: 0, outlineColor: "#000000", shadow: "none", pad: null
+};
+const T = (label, group, over) => ({ ...THEME_BASE, label, group, ...over });
+const THEMES = {
+  plain: T("Sin marco (solo texto)", "General", { font: "inter", shadow: "soft" }),
+  outline: T("Texto con contorno", "General", { font: "anton", outlineW: 5, shadow: "hard" }),
+  neon: T("Neón cyber", "General", { font: "rajdhani", color: "#e0f2fe", accent: "#22d3ee", bgMode: "solid", bg: "#020617", bgAlpha: 85, borderW: 3, radius: 18, shadow: "glow" }),
+  arcade: T("Arcade pixel", "General", { font: "pixel", color: "#6ee7b7", accent: "#34d399", bgMode: "solid", bg: "#000000", bgAlpha: 90, borderW: 4, radius: 4, shadow: "hard" }),
+  clean: T("Limpio claro", "General", { font: "inter", color: "#0f172a", accent: "#6366f1", bgMode: "solid", bg: "#ffffff", bgAlpha: 95, radius: 18, shadow: "soft" }),
+  glass: T("Cristal", "General", { font: "poppins", accent: "#a5b4fc", bgMode: "glass", bgAlpha: 60, borderW: 1, borderColor: "#ffffff55", radius: 22, shadow: "soft" }),
+  dark: T("Oscuro sobrio", "General", { font: "montserrat", accent: "#f59e0b", bgMode: "solid", bg: "#0b1020", bgAlpha: 88, borderW: 2, borderColor: "#334155", radius: 14, shadow: "soft" }),
+  alert: T("Alerta destacada", "General", { font: "bebas", accent: "#fde047", bgMode: "solid", bg: "#e11d48", bgAlpha: 96, borderW: 4, radius: 10, shadow: "hard" }),
+  sunset: T("Atardecer", "General", { font: "righteous", accent: "#fde68a", bgMode: "gradient", bg: "#f97316", bg2: "#db2777", bgAlpha: 96, radius: 20, shadow: "soft" }),
+  retro: T("Retro ámbar", "General", { font: "vt323", color: "#fbbf24", accent: "#f59e0b", bgMode: "solid", bg: "#1c1917", bgAlpha: 92, borderW: 4, radius: 0, shadow: "hard" }),
+  death: T("Muerte (rojo sangre)", "Ocasiones", { font: "blackops", color: "#fee2e2", accent: "#ef4444", bgMode: "gradient", bg: "#450a0a", bg2: "#0a0a0a", bgAlpha: 92, borderW: 3, radius: 8, shadow: "glow" }),
+  victory: T("Victoria (oro)", "Ocasiones", { font: "luckiest", color: "#fffbeb", accent: "#fbbf24", bgMode: "gradient", bg: "#b45309", bg2: "#78350f", bgAlpha: 94, borderW: 3, borderColor: "#fde68a", radius: 16, shadow: "glow" }),
+  minecraft: T("Minecraft", "Juegos", { font: "silkscreen", color: "#f4f4f4", accent: "#5dbb3a", bgMode: "solid", bg: "#3b2a1a", bgAlpha: 92, borderW: 5, borderColor: "#1f1308", radius: 0, shadow: "hard" }),
+  valorant: T("Valorant", "Juegos", { font: "teko", color: "#ece8e1", accent: "#ff4655", bgMode: "solid", bg: "#0f1923", bgAlpha: 92, borderW: 2, radius: 2, shadow: "soft" }),
+  cs2: T("Counter-Strike 2", "Juegos", { font: "rajdhani", color: "#dfe3ea", accent: "#de9b35", bgMode: "solid", bg: "#1b1f27", bgAlpha: 92, borderW: 2, radius: 2, shadow: "soft" }),
+  lol: T("League of Legends", "Juegos", { font: "playfair", color: "#f0e6d2", accent: "#c8aa6e", bgMode: "solid", bg: "#010a13", bgAlpha: 92, borderW: 3, radius: 4, shadow: "glow" }),
+  fortnite: T("Fortnite", "Juegos", { font: "luckiest", accent: "#facc15", bgMode: "gradient", bg: "#7c3aed", bg2: "#2563eb", bgAlpha: 94, borderW: 4, radius: 14, shadow: "hard" }),
+  apex: T("Apex Legends", "Juegos", { font: "teko", accent: "#ef4444", bgMode: "solid", bg: "#111111", bgAlpha: 90, borderW: 2, radius: 0, shadow: "soft" }),
+  roblox: T("Roblox", "Juegos", { font: "fredoka", accent: "#00a2ff", bgMode: "solid", bg: "#232527", bgAlpha: 92, borderW: 3, radius: 12, shadow: "soft" }),
+  gta: T("GTA V / RP", "Juegos", { font: "bebas", color: "#e5e7eb", accent: "#22c55e", bgMode: "solid", bg: "#0a0a0a", bgAlpha: 78, radius: 0, shadow: "soft" })
+};
+const GAMES = [
+  ["fortnite", "Fortnite", "🪂", "fortnite"], ["minecraft", "Minecraft", "⛏️", "minecraft"], ["valorant", "Valorant", "🎯", "valorant"],
+  ["cs2", "Counter-Strike 2", "💣", "cs2"], ["lol", "League of Legends", "⚔️", "lol"], ["apex", "Apex Legends", "🔺", "apex"],
+  ["roblox", "Roblox", "🧱", "roblox"], ["gta", "GTA V / RP", "🚗", "gta"], ["soulslike", "Soulslike (Elden Ring…)", "🗡️", "death"],
+  ["other", "Otro juego", "🎮", "dark"]
+];
+const GAME_BY_ID = Object.fromEntries(GAMES.map(([id, label, icon, theme]) => [id, { id, label, icon, theme }]));
+const ANIM_IN = [["none", "Ninguna"], ["fade", "Aparecer"], ["pop", "Pop"], ["up", "Subir"], ["down", "Bajar"], ["left", "Desde la izquierda"], ["right", "Desde la derecha"], ["zoom", "Zoom"], ["bounce", "Rebote"], ["flip", "Giro 3D"]];
+const ANIM_LOOP = [["none", "Ninguna"], ["pulse", "Latido"], ["float", "Flotar"], ["glow", "Brillo"], ["shake", "Vibrar"], ["wobble", "Balanceo"], ["blink", "Parpadeo"], ["spin", "Girar"]];
+const POLL_COLORS = ["#38bdf8", "#f472b6", "#a3e635", "#fbbf24", "#a78bfa", "#fb7185", "#2dd4bf", "#fb923c"];
+const SHADOWS = [["none", "Ninguna"], ["soft", "Suave"], ["hard", "Dura (retro)"], ["glow", "Resplandor"]];
+
+const F = {
+  text: (k, l, d, max = 40) => ({ k, l, t: "text", d, max }),
+  area: (k, l, d, max = 300) => ({ k, l, t: "area", d, max }),
+  num: (k, l, d, min, max, extra = {}) => ({ k, l, t: "num", d, min, max, ...extra }),
+  bool: (k, l, d) => ({ k, l, t: "bool", d }),
+  sel: (k, l, d, opts) => ({ k, l, t: "select", d, opts }),
+  color: (k, l, d) => ({ k, l, t: "color", d }),
+  asset: (k, l) => ({ k, l, t: "asset", d: "" }),
+  list: (k, l, d, max, sub) => ({ k, l, t: "list", d, max, sub }),
+  code: (k, l, d, max = 12000) => ({ k, l, t: "code", d, max })
+};
+const TYPES = {
+  counter: { label: "Contador", icon: "🔢", defTheme: "dark", fields: [
+    F.text("label", "Título", "CONTADOR", 30), F.text("icon", "Icono (emoji)", "🔢", 6), F.asset("iconAsset", "…o imagen como icono"),
+    F.num("value", "Valor actual", 0, 0, 1e9, { int: true }), F.num("step", "Paso de +/−", 1, 1, 100000, { int: true }),
+    F.num("goal", "Meta (0 = sin meta)", 0, 0, 1e9, { int: true }), F.text("prefix", "Prefijo", "", 6), F.text("suffix", "Sufijo", "", 6),
+    F.num("digits", "Dígitos mínimos (ceros)", 0, 0, 10, { int: true }), F.num("size", "Tamaño del número", 64, 20, 240),
+    F.sel("layout", "Disposición", "row", [["row", "Icono + texto"], ["stack", "Apilado"], ["numonly", "Solo el número"]])
+  ] },
+  text: { label: "Texto", icon: "🔤", defTheme: "plain", fields: [
+    F.area("text", "Texto", "Tu texto aquí", 300), F.num("size", "Tamaño", 56, 12, 400),
+    F.sel("weight", "Grosor", "800", [["400", "Normal"], ["600", "Seminegrita"], ["700", "Negrita"], ["800", "Extranegrita"], ["900", "Ultra"]]),
+    F.bool("italic", "Cursiva", false), F.sel("align", "Alineación", "center", [["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"]]),
+    F.num("lineH", "Interlineado", 1.15, 0.8, 2.5, { step: 0.05 }), F.num("spacing", "Espaciado de letras (px)", 0, -5, 40),
+    F.bool("upper", "MAYÚSCULAS", false), F.num("maxW", "Ancho máx. (0 = auto)", 0, 0, 1800)
+  ] },
+  image: { label: "Imagen", icon: "🖼️", defTheme: "plain", fields: [
+    F.asset("src", "Imagen"), F.num("w", "Ancho (px)", 320, 16, 1800), F.bool("flip", "Voltear horizontal", false)
+  ] },
+  poll: { label: "Votación", icon: "🗳️", defTheme: "dark", fields: [
+    F.text("question", "Pregunta", "¿Qué hacemos?", 100),
+    F.list("options", "Opciones", [{ label: "Opción A", votes: 0 }, { label: "Opción B", votes: 0 }], 8,
+      [F.text("label", "Texto", "Opción", 40), F.num("votes", "Votos", 0, 0, 1e9, { int: true })]),
+    F.bool("showIndex", "Mostrar número (1, 2, 3…)", true), F.bool("showPercent", "Mostrar porcentaje", true), F.bool("showVotes", "Mostrar nº de votos", true),
+    F.bool("palette", "Colores distintos por opción", true), F.num("w", "Ancho (px)", 560, 240, 1400), F.num("qsize", "Tamaño de la pregunta", 32, 14, 90), F.num("barH", "Altura de barras", 22, 6, 70)
+  ] },
+  timer: { label: "Temporizador", icon: "⏱️", defTheme: "dark", fields: [
+    F.text("label", "Título", "", 30), F.sel("mode", "Modo", "down", [["down", "Cuenta atrás"], ["up", "Cronómetro"]]),
+    F.num("durationSec", "Duración (seg) cuenta atrás", 300, 1, 359999, { int: true }), F.num("size", "Tamaño", 84, 24, 320),
+    F.text("endText", "Texto al llegar a 0", "¡TIEMPO!", 24),
+    { k: "running", t: "bool", d: false, hid: true }, { k: "startedAt", t: "num", d: 0, min: 0, max: 4e12, hid: true, int: true }, { k: "base", t: "num", d: 0, min: 0, max: 1e12, hid: true, int: true }
+  ] },
+  scoreboard: { label: "Marcador A vs B", icon: "🆚", defTheme: "dark", fields: [
+    F.text("nameA", "Nombre A", "EQUIPO A", 20), F.num("scoreA", "Puntos A", 0, 0, 9999, { int: true }), F.color("colorA", "Color A", "#38bdf8"),
+    F.text("nameB", "Nombre B", "EQUIPO B", 20), F.num("scoreB", "Puntos B", 0, 0, 9999, { int: true }), F.color("colorB", "Color B", "#f43f5e"),
+    F.text("sep", "Separador", "VS", 6), F.text("sub", "Subtítulo (ej. Ronda 3)", "", 30), F.num("size", "Tamaño de puntos", 84, 30, 240)
+  ] },
+  progress: { label: "Barra de progreso", icon: "📊", defTheme: "dark", fields: [
+    F.text("label", "Título", "META", 40), F.num("value", "Valor actual", 0, 0, 1e9, { int: true }), F.num("goal", "Meta", 1000, 1, 1e9, { int: true }),
+    F.bool("showPercent", "Mostrar porcentaje", true), F.bool("showNumbers", "Mostrar valor / meta", true), F.bool("striped", "Rayas animadas", true),
+    F.num("w", "Ancho (px)", 560, 160, 1600), F.num("barH", "Altura de barra", 30, 8, 90)
+  ] },
+  hearts: { label: "Vidas / corazones", icon: "❤️", defTheme: "plain", fields: [
+    F.text("label", "Título", "", 24), F.text("icon", "Icono lleno", "❤️", 6), F.text("emptyIcon", "Icono vacío", "🖤", 6),
+    F.num("value", "Vidas actuales", 10, 0, 30, { int: true }), F.num("max", "Vidas máximas", 10, 1, 30, { int: true }), F.num("size", "Tamaño", 52, 20, 180)
+  ] },
+  checklist: { label: "Lista de objetivos", icon: "✅", defTheme: "dark", fields: [
+    F.text("title", "Título", "OBJETIVOS", 40),
+    F.list("items", "Elementos", [{ text: "Primer objetivo", done: false }, { text: "Segundo objetivo", done: false }], 12,
+      [F.text("text", "Texto", "Objetivo", 80), F.bool("done", "Hecho", false)]),
+    F.num("w", "Ancho (px)", 480, 200, 1000), F.num("size", "Tamaño de letra", 28, 14, 70)
+  ] },
+  kda: { label: "KDA", icon: "🎯", defTheme: "dark", fields: [
+    F.text("label", "Título", "KDA", 20), F.num("k", "Kills", 0, 0, 999, { int: true }), F.num("d", "Muertes", 0, 0, 999, { int: true }), F.num("a", "Asistencias", 0, 0, 999, { int: true }),
+    F.bool("showRatio", "Mostrar ratio K/D", true), F.num("size", "Tamaño", 60, 24, 200)
+  ] },
+  badge: { label: "Insignia de juego", icon: "🎮", defTheme: "", fields: [
+    F.sel("game", "Juego", "fortnite", GAMES.map(([id, label]) => [id, label])), F.text("text", "Texto propio (opcional)", "", 30),
+    F.asset("iconAsset", "Icono personalizado"), F.num("size", "Tamaño", 34, 14, 140)
+  ] },
+  embed: { label: "Widget Web / Externo", icon: "🌐", defTheme: "plain", fields: [
+    F.text("url", "URL externa (https://)", "", 1000),
+    F.num("w", "Ancho (px)", 480, 80, 1920, { int: true }),
+    F.num("h", "Alto (px)", 320, 60, 1920, { int: true }),
+    F.num("zoom", "Zoom interno (%)", 100, 25, 250, { int: true }),
+    F.bool("transparent", "Fondo transparente", true),
+    F.bool("interactive", "Permitir clics en overlay", false),
+    F.num("refreshSec", "Recargar cada (seg, 0 = no)", 0, 0, 3600, { int: true })
+  ] },
+  custom: { label: "Código personalizado", icon: "💻", defTheme: "plain", fields: [
+    F.sel("lang", "Lenguaje / formato", "html", [
+      ["html", "HTML + CSS + JS"],
+      ["python", "Python (Pyodide)"],
+      ["svg", "SVG animado"],
+      ["css_text", "HTML + CSS (sin JS)"]
+    ]),
+    F.code("code", "Código", "<div class=\"box\">✨ Widget personalizado</div>", 12000),
+    F.code("css", "CSS adicional (opcional)", ".box{padding:16px 24px;border-radius:14px;background:rgba(15,23,42,.85);border:2px solid #38bdf8;font-size:28px;font-weight:800;color:#e0f2fe;text-align:center;}", 4000),
+    F.num("w", "Ancho (px)", 460, 80, 1920, { int: true }),
+    F.num("h", "Alto (px)", 220, 60, 1920, { int: true }),
+    F.bool("transparent", "Fondo transparente", true)
+  ] }
+};
+const STYLE_KEYS = ["theme", "font", "color", "accent", "bgMode", "bg", "bg2", "bgAlpha", "borderW", "borderColor", "radius", "outlineW", "outlineColor", "shadow", "pad"];
+
+function defaultData(type) {
+  const out = {};
+  for (const f of TYPES[type].fields) out[f.k] = clone({ v: f.d }).v;
+  return out;
+}
+function coerceField(f, val) {
+  switch (f.t) {
+    case "text": case "area": case "code": return typeof val === "string" ? val.slice(0, f.max) : f.d;
+    case "num": { const n = clampNum(val, f.min, f.max, f.d); return f.int ? Math.floor(n) : n; }
+    case "bool": return typeof val === "boolean" ? val : f.d;
+    case "select": return typeof val === "string" && f.opts.some((o) => o[0] === val) ? val : f.d;
+    case "color": return typeof val === "string" && HEX_RE.test(val) ? val : f.d;
+    case "asset": return sanitizeImageRef(val);
+    case "list": {
+      if (!Array.isArray(val)) return clone({ v: f.d }).v;
+      return val.slice(0, f.max).map((item) => {
+        const it = asObj(item), row = {};
+        for (const sf of f.sub) row[sf.k] = coerceField(sf, it[sf.k]);
+        return row;
+      });
+    }
+    default: return f.d;
+  }
+}
+function sanitizeImageRef(val) {
+  if (typeof val !== "string") return "";
+  const v = val.trim();
+  if (ASSET_REF_RE.test(v)) return v;
+  if (v.length <= 500 && v.startsWith("https://") && !/\s/.test(v)) return v;
+  return "";
+}
+function sanitizeExternalUrl(val) {
+  if (typeof val !== "string") return "";
+  const v = val.trim();
+  if (v.length <= 1000 && /^https:\/\/[^\s]+$/i.test(v)) return v;
+  return "";
+}
+// Con allow-scripts + allow-same-origin, una página del MISMO origen que el overlay podría quitarse el sandbox y
+// controlar la página padre (clientes MQTT, localStorage). Solo se incrustan orígenes distintos.
+function embedFrameUrl(val) {
+  const u = sanitizeExternalUrl(val);
+  if (!u) return { url: "", blocked: false };
+  try { if (new URL(u).origin === window.location.origin) return { url: "", blocked: true }; } catch (_) { return { url: "", blocked: false }; }
+  return { url: u, blocked: false };
+}
+const WIDE_TYPES = new Set(["poll", "progress", "scoreboard", "checklist", "embed", "custom"]);
+function sanitizeLayoutEntry(raw, fb) {
+  const o = asObj(raw);
+  return {
+    x: clampNum(o.x, -20, 120, fb.x),
+    y: clampNum(o.y, -20, 120, fb.y),
+    scale: clampNum(o.scale, 0.1, 8, fb.scale),
+    rotation: clampNum(o.rotation, -360, 360, fb.rotation),
+    opacity: clampNum(o.opacity, 0, 100, fb.opacity),
+    enabled: o.enabled !== false
+  };
+}
+function autoAdaptLayout(base, targetAspect, type) {
+  const s = targetAspect === "9:16" && WIDE_TYPES.has(type)
+    ? Math.max(0.45, Math.round(base.scale * 0.72 * 100) / 100)
+    : base.scale;
+  return { x: base.x, y: base.y, scale: s, rotation: base.rotation, opacity: base.opacity, enabled: base.enabled !== false };
+}
+function syncWidgetTopFromCanvas(w, canvas) {
+  const c = canvas === "9:16" ? "9:16" : "16:9";
+  if (!w.layouts || !w.layouts[c]) return w;
+  const L = w.layouts[c];
+  w.x = L.x; w.y = L.y; w.scale = L.scale; w.rotation = L.rotation; w.opacity = L.opacity;
+  return w;
+}
+function syncWidgetLayoutFromTop(w, canvas) {
+  const c = canvas === "9:16" ? "9:16" : "16:9";
+  if (!w.layouts) w.layouts = {};
+  const prev = asObj(w.layouts[c]);
+  w.layouts[c] = sanitizeLayoutEntry({ x: w.x, y: w.y, scale: w.scale, rotation: w.rotation, opacity: w.opacity, enabled: prev.enabled !== false }, prev);
+  return w;
+}
+function activeCanvasOf(state) {
+  if (MODE === "overlay" && FORCED_ASPECT) return FORCED_ASPECT;
+  return state && state.canvas === "9:16" ? "9:16" : "16:9";
+}
+function sanitizeStyle(raw) {
+  const s = asObj(raw), out = {};
+  for (const k of STYLE_KEYS) out[k] = null;
+  if (typeof s.theme === "string" && hasOwn(THEMES, s.theme)) out.theme = s.theme;
+  if (typeof s.font === "string" && hasOwn(FONT_BY_ID, s.font)) out.font = s.font;
+  for (const k of ["color", "accent", "bg", "bg2", "borderColor", "outlineColor"]) if (typeof s[k] === "string" && HEX_RE.test(s[k])) out[k] = s[k];
+  if (["none", "solid", "gradient", "glass"].includes(s.bgMode)) out.bgMode = s.bgMode;
+  if (SHADOWS.some((o) => o[0] === s.shadow)) out.shadow = s.shadow;
+  const numKeys = { bgAlpha: [0, 100], borderW: [0, 16], radius: [0, 80], outlineW: [0, 16], pad: [0, 90] };
+  for (const [k, [lo, hi]] of Object.entries(numKeys)) if (s[k] != null && s[k] !== "") out[k] = clampNum(s[k], lo, hi, null);
+  return out;
+}
+function sanitizeWidget(raw, activeCanvas = "16:9") {
+  const s = asObj(raw);
+  if (typeof s.type !== "string" || !hasOwn(TYPES, s.type)) return null;
+  if (typeof s.id !== "string" || !ID_RE.test(s.id)) return null;
+  const def = TYPES[s.type], src = asObj(s.data), data = {};
+  for (const f of def.fields) data[f.k] = coerceField(f, src[f.k]);
+  if (s.type === "embed") data.url = sanitizeExternalUrl(data.url);
+  const key = typeof s.key === "string" ? s.key.toLowerCase() : "";
+  const base = {
+    x: clampNum(s.x, -20, 120, 50), y: clampNum(s.y, -20, 120, 50), scale: clampNum(s.scale, 0.1, 8, 1),
+    rotation: clampNum(s.rotation, -360, 360, 0), opacity: clampNum(s.opacity, 0, 100, 100), enabled: true
+  };
+  const rawLayouts = asObj(s.layouts);
+  const c = activeCanvas === "9:16" ? "9:16" : "16:9";
+  const has169 = rawLayouts["16:9"] && typeof rawLayouts["16:9"] === "object";
+  const has916 = rawLayouts["9:16"] && typeof rawLayouts["9:16"] === "object";
+  const layouts = {
+    "16:9": has169 ? sanitizeLayoutEntry(rawLayouts["16:9"], base) : (c === "16:9" ? { ...base } : autoAdaptLayout(base, "16:9", s.type)),
+    "9:16": has916 ? sanitizeLayoutEntry(rawLayouts["9:16"], base) : (c === "9:16" ? { ...base } : autoAdaptLayout(base, "9:16", s.type))
+  };
+  const active = layouts[c];
+  return {
+    id: s.id, type: s.type, key: KEY_RE.test(key) ? key : "", name: safeStr(s.name, 40) || def.label,
+    visible: s.visible === true,
+    x: active.x, y: active.y, scale: active.scale, rotation: active.rotation, opacity: active.opacity,
+    layouts,
+    animIn: ANIM_IN.some((o) => o[0] === s.animIn) ? s.animIn : "pop",
+    animLoop: ANIM_LOOP.some((o) => o[0] === s.animLoop) ? s.animLoop : "none",
+    autoHideMs: Math.floor(clampNum(s.autoHideMs, 0, 3600000, 0)),
+    style: sanitizeStyle(s.style), data
+  };
+}
+function makeWidget(type, patch, activeCanvas = "16:9") {
+  const p = asObj(patch);
+  const w = sanitizeWidget({
+    id: p.id || uid("w_"), type, key: p.key || "", name: p.name || TYPES[type].label,
+    visible: p.visible !== undefined ? p.visible : true, x: p.x ?? 50, y: p.y ?? 50, scale: p.scale ?? 1,
+    rotation: p.rotation ?? 0, opacity: p.opacity ?? 100, layouts: p.layouts,
+    animIn: p.animIn || "pop", animLoop: p.animLoop || "none",
+    autoHideMs: p.autoHideMs || 0, style: p.style || {}, data: { ...defaultData(type), ...asObj(p.data) }
+  }, activeCanvas);
+  return w;
+}
+function defaultState() {
+  const W = (type, p) => makeWidget(type, p);
+  return {
+    rev: 0, updatedAt: 0, updatedBy: "system", canvas: "16:9",
+    widgets: [
+      W("counter", { id: "chest", key: "cofres", name: "Cofres", visible: false, x: 14, y: 14, data: { label: "COFRES", icon: "🧰" } }),
+      W("text", { id: "text", key: "texto", name: "Texto", visible: false, x: 50, y: 16, style: { theme: "neon" }, data: { text: "", size: 44 } }),
+      W("image", { id: "image", key: "imagen", name: "Imagen", visible: false, x: 84, y: 50 }),
+      W("badge", { id: "badge", key: "juego", name: "Insignia de juego", visible: false, x: 14, y: 88 })
+    ].filter(Boolean)
+  };
+}
+function migrateLegacy(src, canvas) {
+  const d = defaultState(), by = (id) => d.widgets.find((w) => w.id === id);
+  const pos = (w, o) => { const q = asObj(o); w.x = clampNum(q.x, 0, 100, w.x); w.y = clampNum(q.y, 0, 100, w.y); w.scale = clampNum(q.scale, 0.2, 5, 1); w.visible = q.visible === true; };
+  const chest = asObj(src.chest), text = asObj(src.text), image = asObj(src.image), badge = asObj(src.gameBadge);
+  const c = by("chest"); pos(c, chest); c.data.value = Math.floor(clampNum(chest.count, 0, 1e9, 0));
+  const t = by("text"); pos(t, text); t.data.text = safeStr(text.content, 300);
+  t.style.theme = { neon: "neon", arcade: "arcade", clean: "clean", alert: "alert" }[text.style] || "neon";
+  const i = by("image"); pos(i, image); i.data.src = sanitizeImageRef(image.url);
+  const b = by("badge"); pos(b, badge); b.data.game = hasOwn(GAME_BY_ID, badge.game) ? badge.game : "other";
+  return d.widgets.map((w) => sanitizeWidget({ ...w, layouts: undefined }, canvas)).filter(Boolean);
+}
+function sanitizeState(raw) {
+  const src = asObj(raw);
+  const canvas = src.canvas === "9:16" ? "9:16" : "16:9";
+  let widgets;
+  if (Array.isArray(src.widgets)) {
+    const seen = new Set();
+    widgets = [];
+    for (const item of src.widgets.slice(0, MAX_WIDGETS)) {
+      const w = sanitizeWidget(item, canvas);
+      if (w && !seen.has(w.id)) { seen.add(w.id); widgets.push(w); }
+    }
+  } else {
+    widgets = migrateLegacy(src, canvas);
+  }
+  return {
+    rev: Math.floor(clampNum(src.rev, 0, Number.MAX_SAFE_INTEGER, 0)),
+    // Descarta relojes futuros que bloquearían estados legítimos posteriores.
+    updatedAt: clampNum(src.updatedAt, 0, Date.now() + MAX_CLOCK_SKEW_MS, 0),
+    updatedBy: safeStr(src.updatedBy, 40) || "system",
+    canvas,
+    widgets
+  };
+}
+function sanitizeAsset(raw) {
+  const a = asObj(raw);
+  const id = typeof a.id === "string" ? a.id : "";
+  if (!/^[a-z0-9]{4,20}$/.test(id)) return null;
+  if (typeof a.uri !== "string" || a.uri.length > MAX_ASSET_CHARS || !DATA_URI_RE.test(a.uri)) return null;
+  return { id, name: safeStr(a.name, 40) || "imagen", uri: a.uri };
+}
+
+const assets = new Map();
+let assetsVersion = 0;
+
+function resolveImg(ref) {
+  const r = sanitizeImageRef(ref);
+  if (!r) return "";
+  if (r.startsWith("asset:")) { const a = assets.get(r.slice(6)); return a ? a.uri : ""; }
+  return r;
+}
+function resolveStyle(w) {
+  const def = TYPES[w.type];
+  let themeId = w.style.theme;
+  if (!themeId || !hasOwn(THEMES, themeId)) {
+    themeId = w.type === "badge" ? (GAME_BY_ID[w.data.game] || GAME_BY_ID.other).theme : (def.defTheme || "plain");
+  }
+  const th = THEMES[themeId] || THEMES.plain, rs = {};
+  for (const k of STYLE_KEYS) rs[k] = w.style[k] != null ? w.style[k] : th[k];
+  rs.themeId = themeId;
+  return rs;
+}
+function shadowFilter(rs) {
+  switch (rs.shadow) {
+    case "soft": return "drop-shadow(0 5px 9px rgba(0,0,0,.55))";
+    case "hard": return "drop-shadow(5px 5px 0 rgba(0,0,0,.7))";
+    case "glow": return `drop-shadow(0 0 10px ${hexToRgba(rs.accent, 90)}) drop-shadow(0 0 24px ${hexToRgba(rs.accent, 55)})`;
+    default: return "drop-shadow(0 0 0 transparent)";
+  }
+}
+function bodyCss(rs) {
+  const font = (FONT_BY_ID[rs.font] || FONT_BY_ID.inter).css;
+  let bg = "transparent", extra = "";
+  if (rs.bgMode === "solid") bg = hexToRgba(rs.bg, rs.bgAlpha);
+  else if (rs.bgMode === "gradient") bg = `linear-gradient(135deg, ${hexToRgba(rs.bg, rs.bgAlpha)}, ${hexToRgba(rs.bg2, rs.bgAlpha)})`;
+  else if (rs.bgMode === "glass") { bg = hexToRgba("#ffffff", rs.bgAlpha * 0.3); extra = "backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);"; }
+  const hasBox = rs.bgMode !== "none" || rs.borderW > 0;
+  const pad = rs.pad != null ? rs.pad : (hasBox ? 18 : 0);
+  const border = rs.borderW > 0 ? `${rs.borderW}px solid ${rs.borderColor || rs.accent}` : "0";
+  const stroke = rs.outlineW > 0 ? `-webkit-text-stroke:${rs.outlineW * 2}px ${rs.outlineColor};paint-order:stroke fill;` : "";
+  return `font-family:${font};color:${rs.color};background:${bg};border:${border};border-radius:${rs.radius}px;padding:${Math.round(pad * 0.6)}px ${pad}px;--wa:${rs.accent};--shf:${shadowFilter(rs)};filter:var(--shf);${stroke}${extra}`;
+}
+const esc = escapeHtml;
+const fmtInt = (v, digits) => String(Math.max(0, Math.floor(v))).padStart(digits || 0, "0");
+function iconHtml(d, size) {
+  const u = resolveImg(d.iconAsset);
+  if (u) return `<span class="w-ico" style="font-size:${size}px"><img src="${esc(u)}" alt=""></span>`;
+  return d.icon ? `<span class="w-ico" style="font-size:${size}px">${esc(d.icon)}</span>` : "";
+}
+function fmtClock(totalSec) {
+  const s = Math.max(0, Math.floor(totalSec)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  const mm = String(m).padStart(2, "0"), ss = String(sec).padStart(2, "0");
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+function timerView(d, now) {
+  const elapsed = d.base + (d.running && d.startedAt ? Math.max(0, now - d.startedAt) : 0);
+  if (d.mode === "down") {
+    const remMs = Math.max(0, d.durationSec * 1000 - elapsed);
+    return { text: remMs <= 0 && elapsed > 0 ? d.endText : fmtClock(Math.ceil(remMs / 1000)), end: remMs <= 0 && elapsed > 0 };
+  }
+  return { text: fmtClock(Math.floor(elapsed / 1000)), end: false };
+}
+function pct(value, goal) { return goal > 0 ? Math.max(0, Math.min(100, (value / goal) * 100)) : 0; }
+
+const BUILDERS = {
+  counter(w, d) {
+    const goal = d.goal > 0 ? `<small style="font-size:.42em;opacity:.8"> / ${fmtInt(d.goal)}</small>` : "";
+    const num = `<span class="w-big" style="font-size:${d.size}px">${esc(d.prefix)}${fmtInt(d.value, d.digits)}${esc(d.suffix)}${goal}</span>`;
+    const lab = d.label ? `<span class="w-lab" style="color:var(--wa);font-size:${Math.max(12, d.size * 0.3)}px">${esc(d.label)}</span>` : "";
+    if (d.layout === "numonly") return num;
+    if (d.layout === "stack") return `<div class="w-col" style="align-items:center;text-align:center">${iconHtml(d, d.size * 0.9)}${lab}${num}</div>`;
+    return `<div class="w-row" style="gap:${Math.round(d.size * 0.28)}px">${iconHtml(d, d.size * 0.95)}<div class="w-col" style="gap:${Math.round(d.size * 0.06)}px">${lab}${num}</div></div>`;
+  },
+  text(w, d, rs, opt) {
+    if (!d.text) return opt.editor ? `<div class="w-txt" style="font-size:${d.size}px;opacity:.4">(texto vacío)</div>` : null;
+    const width = d.maxW > 0 ? `width:${d.maxW}px;` : "max-width:1500px;";
+    return `<div class="w-txt" style="font-size:${d.size}px;font-weight:${d.weight};font-style:${d.italic ? "italic" : "normal"};text-align:${d.align};line-height:${d.lineH};letter-spacing:${d.spacing}px;text-transform:${d.upper ? "uppercase" : "none"};${width}">${esc(d.text)}</div>`;
+  },
+  image(w, d, rs, opt) {
+    const u = resolveImg(d.src);
+    if (!u) return opt.editor ? `<div style="width:${d.w}px;height:${Math.round(d.w * 0.6)}px;display:grid;place-items:center;font-size:${Math.max(16, d.w / 8)}px;opacity:.5;border:3px dashed #94a3b8;border-radius:12px">🖼️</div>` : null;
+    return `<img class="w-img" src="${esc(u)}" alt="" style="width:${d.w}px;${d.flip ? "transform:scaleX(-1);" : ""}border-radius:${Math.max(0, rs.radius - rs.borderW)}px" draggable="false">`;
+  },
+  poll(w, d, rs) {
+    const total = d.options.reduce((s, o) => s + o.votes, 0);
+    const max = Math.max(0, ...d.options.map((o) => o.votes));
+    const rows = d.options.map((o, i) => {
+      const p = total > 0 ? (o.votes / total) * 100 : 0;
+      const lead = max > 0 && o.votes === max;
+      const color = d.palette ? POLL_COLORS[i % POLL_COLORS.length] : rs.accent;
+      const right = [d.showPercent ? `${Math.round(p)}%` : "", d.showVotes ? `${fmtInt(o.votes)} v.` : ""].filter(Boolean).join(" · ");
+      return `<div class="opt${lead ? " lead" : ""}"><div class="top"><span>${d.showIndex ? `<b style="color:${color}">${i + 1}.</b> ` : ""}${esc(o.label)}</span><span>${right}</span></div><div class="bar" style="height:${d.barH}px"><i style="width:${p.toFixed(1)}%;background:${color}"></i></div></div>`;
+    }).join("");
+    return `<div style="width:${d.w}px"><div style="font-size:${d.qsize}px;font-weight:800;line-height:1.1;margin-bottom:8px">${esc(d.question)}</div>${rows}</div>`;
+  },
+  timer(w, d) {
+    const lab = d.label ? `<div class="w-lab" style="color:var(--wa);font-size:${Math.max(12, d.size * 0.28)}px">${esc(d.label)}</div>` : "";
+    return `<div class="w-col" style="align-items:center">${lab}<div class="w-big tm" data-tm="${esc(w.id)}" style="font-size:${d.size}px">${esc(timerView(d, Date.now()).text)}</div></div>`;
+  },
+  scoreboard(w, d) {
+    const side = (name, score, color) => `<div class="sc-side"><div class="sc-name" style="color:${color}">${esc(name)}</div><div class="sc-num" style="font-size:${d.size}px">${fmtInt(score)}</div></div>`;
+    const mid = `<div class="w-col" style="align-items:center"><div class="sc-vs">${esc(d.sep)}</div>${d.sub ? `<div class="w-lab" style="font-size:16px;color:var(--wa)">${esc(d.sub)}</div>` : ""}</div>`;
+    return `<div class="w-row" style="gap:26px;align-items:center">${side(d.nameA, d.scoreA, d.colorA)}${mid}${side(d.nameB, d.scoreB, d.colorB)}</div>`;
+  },
+  progress(w, d) {
+    const p = pct(d.value, d.goal);
+    const head = `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:20px;margin-bottom:6px"><span class="w-lab" style="color:var(--wa)">${esc(d.label)}</span>${d.showPercent ? `<span style="font-size:24px;font-weight:800">${Math.floor(p)}%</span>` : ""}</div>`;
+    const nums = d.showNumbers ? `<b style="font-size:${Math.max(12, d.barH * 0.55)}px"><span>${fmtInt(d.value)}</span><span>${fmtInt(d.goal)}</span></b>` : "";
+    return `<div style="width:${d.w}px">${head}<div class="bar${d.striped ? " striped" : ""}" style="height:${d.barH}px"><i style="width:${p.toFixed(1)}%;background:var(--wa)"></i>${nums}</div></div>`;
+  },
+  hearts(w, d) {
+    let h = "";
+    for (let i = 0; i < d.max; i++) h += i < d.value ? `<span class="heart">${esc(d.icon)}</span>` : `<span class="heart off">${esc(d.emptyIcon)}</span>`;
+    const lab = d.label ? `<div class="w-lab" style="color:var(--wa);margin-bottom:4px">${esc(d.label)}</div>` : "";
+    return `${lab}<div style="font-size:${d.size}px;line-height:1.1;${d.max <= 12 ? "white-space:nowrap" : `max-width:${Math.round(d.size * 1.3 * 12)}px`}">${h}</div>`;
+  },
+  checklist(w, d) {
+    const rows = d.items.map((it) => `<div class="ck${it.done ? " done" : ""}" style="font-size:${d.size}px"><span class="box">${it.done ? "✓" : ""}</span><span class="t">${esc(it.text)}</span></div>`).join("");
+    return `<div style="width:${d.w}px">${d.title ? `<div class="w-lab" style="color:var(--wa);margin-bottom:6px">${esc(d.title)}</div>` : ""}${rows}</div>`;
+  },
+  kda(w, d) {
+    const ratio = d.showRatio ? `<div class="w-lab" style="font-size:${Math.max(12, d.size * 0.28)}px;color:var(--wa)">K/D ${(d.k / Math.max(1, d.d)).toFixed(2)}</div>` : "";
+    const cell = (n, l) => `<div style="text-align:center"><div class="kda-n" style="font-size:${d.size}px">${fmtInt(n)}</div><div class="kda-l">${l}</div></div>`;
+    const sl = `<div class="kda-n" style="font-size:${d.size}px;opacity:.5">/</div>`;
+    return `<div class="w-col" style="align-items:center">${d.label ? `<div class="w-lab" style="color:var(--wa)">${esc(d.label)}</div>` : ""}<div class="w-row" style="gap:.4em;align-items:flex-start">${cell(d.k, "K")}${sl}${cell(d.d, "D")}${sl}${cell(d.a, "A")}</div>${ratio}</div>`;
+  },
+  badge(w, d) {
+    const g = GAME_BY_ID[d.game] || GAME_BY_ID.other;
+    const custom = resolveImg(d.iconAsset);
+    const icon = custom ? `<span class="w-ico" style="font-size:${d.size * 1.2}px"><img src="${esc(custom)}" alt=""></span>` : `<span class="w-ico" style="font-size:${d.size * 1.2}px">${g.icon}</span>`;
+    return `<div class="w-row" style="gap:.45em">${icon}<span style="font-size:${d.size}px;font-weight:800;letter-spacing:.08em;text-transform:uppercase">${esc(d.text || g.label)}</span></div>`;
+  },
+  embed(w, d, rs, opt) {
+    const { url, blocked } = embedFrameUrl(d.url);
+    if (!url) return opt.editor ? `<div class="w-frame-empty" style="width:${d.w}px;height:${d.h}px">${blocked ? "⛔ No se permite incrustar el mismo sitio que el overlay" : "🌐 Pega una URL https:// en el inspector"}</div>` : null;
+    return `<div class="w-frame-box" data-frame-host="embed"></div>`;
+  },
+  custom(w, d, rs, opt) {
+    if (!d.code && !d.css) return opt.editor ? `<div class="w-frame-empty" style="width:${d.w}px;height:${d.h}px">💻 Escribe código HTML, JS, SVG o Python</div>` : null;
+    return `<div class="w-frame-box" data-frame-host="custom"></div>`;
+  }
+};
+// El tamaño del marco se aplica fuera del HTML del cuerpo: así cambiar ancho/alto no destruye ni recarga el iframe.
+function styleFrameHost(host, w, rs) {
+  const d = w.data, st = host.style;
+  const width = `${d.w}px`, height = `${d.h}px`, rad = `${Math.max(0, rs.radius - rs.borderW)}px`, bg = d.transparent ? "transparent" : "#0b1224";
+  if (st.width !== width) st.width = width;
+  if (st.height !== height) st.height = height;
+  if (st.borderRadius !== rad) st.borderRadius = rad;
+  if (st.background !== bg) st.background = bg;
+}
+function buildCustomSrcdoc(d) {
+  const bg = d.transparent ? "transparent" : "#0b1224";
+  const safeCss = String(d.css || "").replace(/<\/style/gi, "<\\/style");
+  const baseCss = `html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:${bg};color:#fff;font-family:Inter,system-ui,sans-serif;box-sizing:border-box}*{box-sizing:border-box}#py-root{width:100%;height:100%}#py-err{position:fixed;inset:4px;overflow:auto;background:rgba(127,29,29,.92);color:#fecaca;font:12px monospace;padding:8px;border-radius:6px;white-space:pre-wrap}`;
+  if (d.lang === "svg" || d.lang === "css_text") {
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${baseCss}\n${safeCss}</style></head><body>${d.code || ""}</body></html>`;
+  }
+  if (d.lang === "python") {
+    // Todo "<" va escapado como \u003c: el código Python no puede cerrar ni alterar la etiqueta script que lo contiene.
+    const pyJson = JSON.stringify(String(d.code || "")).replace(/</g, "\\u003c");
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${baseCss}\n${safeCss}</style></head><body><div id="py-root" style="display:grid;place-items:center;font-size:16px;opacity:.75">🐍 Cargando Python...</div><script>
+window.overlayState = { canvas: "16:9", widgets: {} };
+const _stateCbs = [];
+window.addEventListener("message", (e) => {
+  if (e.data && e.data.type === "overlay_state") {
+    window.overlayState = e.data.payload;
+    _stateCbs.forEach((fn) => { try { fn(window.overlayState); } catch (_) {} });
+  }
+});
+(async () => {
+  const root = document.getElementById("py-root");
+  const showErr = (msg) => { const p = document.createElement("pre"); p.id = "py-err"; p.textContent = String(msg); root.replaceChildren(p); };
+  try {
+    const sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
+    await new Promise((res, rej) => { sc.onload = res; sc.onerror = () => rej(new Error("No se pudo cargar Pyodide (requiere internet).")); document.head.appendChild(sc); });
+    const pyodide = await loadPyodide({ indexURL: "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/" });
+    // Pyodide destruye las funciones Python pasadas a JS al terminar la llamada: copy() las mantiene vivas.
+    const keep = (fn) => (fn && typeof fn.copy === "function") ? fn.copy() : fn;
+    pyodide.globals.set("render", (html) => { root.innerHTML = String(html ?? ""); });
+    pyodide.globals.set("set_text", (txt) => { root.textContent = String(txt ?? ""); });
+    pyodide.globals.set("get_state", () => pyodide.toPy(window.overlayState));
+    pyodide.globals.set("on_state", (fn) => { const f = keep(fn); _stateCbs.push((st) => { const py = pyodide.toPy(st); try { f(py); } catch (err) { showErr(err); } finally { if (py && py.destroy) py.destroy(); } }); });
+    pyodide.globals.set("set_interval", (fn, ms) => { const f = keep(fn); const id = setInterval(() => { try { f(); } catch (err) { clearInterval(id); showErr(err); } }, Math.max(50, Number(ms) || 1000)); return id; });
+    pyodide.globals.set("clear_interval", (id) => { clearInterval(Number(id)); });
+    pyodide.globals.set("overlay_state", pyodide.toPy(window.overlayState));
+    root.textContent = "";
+    await pyodide.runPythonAsync(${pyJson});
+  } catch (err) { showErr(err && err.message ? err.message : err); }
+})();
+<\/script></body></html>`;
+  }
+  const bridge = `<script>window.overlayState={canvas:"16:9",widgets:{}};const _cbs=[];window.onOverlayState=(fn)=>{if(typeof fn==="function")_cbs.push(fn);};window.render=(h)=>{document.body.innerHTML=String(h??"");};window.addEventListener("message",(e)=>{if(e.data&&e.data.type==="overlay_state"){window.overlayState=e.data.payload;_cbs.forEach((f)=>{try{f(window.overlayState);}catch(_){}});}});<\/script>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${baseCss}\n${safeCss}</style>${bridge}</head><body>${d.code || ""}</body></html>`;
+}
+const frameReloadNonce = new Map();
+function compactOverlaySnapshot(state, canvas) {
+  const widgets = Object.create(null);
+  for (const w of state.widgets) {
+    const k = w.key || w.id;
+    if (k in widgets) continue;
+    widgets[k] = { id: w.id, type: w.type, name: w.name, visible: w.visible, data: w.type === "custom" ? undefined : w.data };
+  }
+  return { canvas, widgets };
+}
+function clearFrameTimers(ent) {
+  if (ent.refreshTimer) { clearInterval(ent.refreshTimer); ent.refreshTimer = null; }
+  if (ent.buildTimer) { clearTimeout(ent.buildTimer); ent.buildTimer = null; }
+}
+function postSnapshot(ent) {
+  try { if (ent.iframe && ent.iframe.contentWindow && ent.lastSnap) ent.iframe.contentWindow.postMessage({ type: "overlay_state", payload: ent.lastSnap }, "*"); } catch (_) {}
+}
+function buildFrame(ent, host, w, opt, sig) {
+  clearFrameTimers(ent);
+  const d = w.data;
+  const f = document.createElement("iframe");
+  f.className = "w-iframe";
+  f.setAttribute("referrerpolicy", "no-referrer");
+  if (w.type === "embed") {
+    const u = embedFrameUrl(d.url).url;
+    f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-popups");
+    f.setAttribute("allow", "autoplay; encrypted-media");
+    const z = (d.zoom || 100) / 100;
+    f.style.width = `${(100 / z).toFixed(2)}%`;
+    f.style.height = `${(100 / z).toFixed(2)}%`;
+    f.style.transform = `scale(${z})`;
+    f.style.pointerEvents = (!opt.editor && d.interactive) ? "auto" : "none";
+    f.src = u;
+    if (d.refreshSec > 0) {
+      ent.refreshTimer = setInterval(() => {
+        if (ent.iframe === f && f.isConnected) f.src = u;
+        else { clearInterval(ent.refreshTimer); ent.refreshTimer = null; }
+      }, d.refreshSec * 1000);
+    }
+  } else {
+    // Origen opaco (sin allow-same-origin): el código del usuario no puede acceder a localStorage ni al DOM padre.
+    f.setAttribute("sandbox", (d.lang === "html" || d.lang === "python") ? "allow-scripts" : "");
+    f.style.width = "100%"; f.style.height = "100%"; f.style.pointerEvents = "none";
+    f.addEventListener("load", () => { if (ent.iframe === f) postSnapshot(ent); });
+    f.srcdoc = buildCustomSrcdoc(d);
+  }
+  host.replaceChildren(f);
+  ent.iframe = f; ent.frameSig = sig; ent.snapSent = "";
+}
+const FRAME_EDIT_DEBOUNCE_MS = 600;
+function syncFrameWidget(ent, w, opt, snapshot, snapStr, rs) {
+  const host = ent.body.querySelector("[data-frame-host]");
+  if (!host) { clearFrameTimers(ent); ent.frameSig = ""; ent.iframe = null; return; }
+  styleFrameHost(host, w, rs);
+  const d = w.data, nonce = frameReloadNonce.get(w.id) || 0;
+  const sig = w.type === "embed"
+    ? JSON.stringify([embedFrameUrl(d.url).url, d.zoom, d.interactive, d.refreshSec, opt.editor, nonce])
+    : JSON.stringify([d.lang, d.code, d.css, d.transparent, nonce]);
+  const alive = ent.iframe && host.contains(ent.iframe);
+  if (alive && ent.frameSig === sig) {
+    if (ent.buildTimer) { clearTimeout(ent.buildTimer); ent.buildTimer = null; }
+  } else if (!alive || !opt.editor || nonce !== ent.frameNonce) {
+    ent.frameNonce = nonce;
+    buildFrame(ent, host, w, opt, sig);
+  } else {
+    // En el editor, escribir código o una URL no reconstruye el iframe (ni reinicia Pyodide) en cada tecla.
+    if (ent.buildTimer) clearTimeout(ent.buildTimer);
+    ent.buildTimer = setTimeout(() => {
+      ent.buildTimer = null;
+      const cur = ent.pending;
+      const h = ent.body.querySelector("[data-frame-host]");
+      if (cur && h && ent.el.isConnected) { buildFrame(ent, h, cur.w, cur.opt, cur.sig); postSnapshot(ent); }
+    }, FRAME_EDIT_DEBOUNCE_MS);
+  }
+  ent.pending = { w, opt, sig };
+  if (w.type === "custom" && snapshot) {
+    ent.lastSnap = snapshot;
+    if (ent.snapSent !== snapStr) { ent.snapSent = snapStr; postSnapshot(ent); }
+  }
+}
+function buildWidget(w, opt) {
+  const rs = resolveStyle(w);
+  const inner = BUILDERS[w.type](w, w.data, rs, opt);
+  if (inner == null) return null;
+  const noBump = opt.editor || w.type === "embed" || w.type === "custom";
+  return { inner: `<div class="cnt${noBump ? "" : " bump"}">${inner}</div>`, css: bodyCss(rs), rs };
+}
+function setInAnim(ent, animIn) {
+  ent.inEl.className = "wg-in";
+  void ent.inEl.offsetWidth;
+  if (animIn !== "none") ent.inEl.classList.add(`ai-${animIn}`);
+}
+function replayAnim(id) {
+  for (const st of allStages()) {
+    const ent = st._cache && st._cache.get(id);
+    const w = st._state && st._state.widgets.find((x) => x.id === id);
+    if (ent && w) setInAnim(ent, w.animIn);
+  }
+}
+const stagesList = [];
+function allStages() { return stagesList; }
+function registerStage(el) { if (!stagesList.includes(el)) stagesList.push(el); }
+
+function canvasSize(canvas) { return canvas === "9:16" ? { w: 1080, h: 1920 } : { w: 1920, h: 1080 }; }
+function renderStage(stage, state, opt) {
+  registerStage(stage);
+  const canvas = opt.canvas || activeCanvasOf(state);
+  const size = canvasSize(canvas);
+  stage.style.width = `${size.w}px`;
+  stage.style.height = `${size.h}px`;
+  stage._state = state;
+  stage._opt = opt;
+  const cache = stage._cache || (stage._cache = new Map());
+  const seen = new Set();
+  const ordered = [];
+  const hasCustom = state.widgets.some((w) => w.type === "custom");
+  const snapshot = hasCustom ? compactOverlaySnapshot(state, canvas) : null;
+  const snapStr = snapshot ? JSON.stringify(snapshot) : "";
+  stage._hasTimer = state.widgets.some((w) => w.type === "timer");
+  state.widgets.forEach((w, idx) => {
+    const L = (w.layouts && w.layouts[canvas]) || w;
+    const ghost = !w.visible || L.enabled === false;
+    if (ghost && !(opt.editor && opt.showHidden)) return;
+    const built = buildWidget(w, opt);
+    if (!built) return;
+    seen.add(w.id);
+    let ent = cache.get(w.id);
+    if (!ent) {
+      const el = document.createElement("div"); el.className = "wg"; el.dataset.wid = w.id;
+      const inEl = document.createElement("div"); inEl.className = "wg-in";
+      const body = document.createElement("div"); body.className = "wg-body";
+      inEl.appendChild(body); el.appendChild(inEl);
+      ent = { el, inEl, body, html: "", css: "", ghost, loop: "", anim: false, frameSig: "", iframe: null, refreshTimer: null, buildTimer: null };
+      cache.set(w.id, ent);
+      stage.appendChild(el);
+      if (!ghost) { setInAnim(ent, w.animIn); ent.anim = true; }
+    } else if (ent.ghost && !ghost) {
+      setInAnim(ent, w.animIn);
+    }
+    ent.ghost = ghost;
+    const el = ent.el;
+    el.style.left = `${L.x}%`; el.style.top = `${L.y}%`; el.style.zIndex = String(idx + 1);
+    el.style.opacity = ghost ? "" : String(L.opacity / 100);
+    el.style.transform = `translate(-50%,-50%) rotate(${L.rotation}deg) scale(${L.scale})`;
+    el.classList.toggle("ghost", ghost);
+    el.classList.toggle("selected", !!opt.editor && opt.selectedId === w.id);
+    const loop = w.animLoop === "none" ? "" : `al-${w.animLoop}`;
+    if (ent.loop !== loop) { ent.body.className = `wg-body${loop ? " " + loop : ""}`; ent.loop = loop; }
+    if (ent.css !== built.css) { ent.body.style.cssText = built.css; ent.css = built.css; }
+    if (ent.html !== built.inner) {
+      ent.body.innerHTML = built.inner;
+      ent.html = built.inner;
+      ent.frameSig = "";
+      ent.body.querySelectorAll("img").forEach((img) => img.addEventListener("error", () => { img.style.visibility = "hidden"; }, { once: true }));
+    }
+    if (w.type === "embed" || w.type === "custom") syncFrameWidget(ent, w, opt, snapshot, snapStr, built.rs);
+    ordered.push(el);
+  });
+  for (const [id, ent] of cache) {
+    if (!seen.has(id)) {
+      clearFrameTimers(ent);
+      ent.el.remove();
+      cache.delete(id);
+    }
+  }
+  ordered.forEach((el, i) => { if (stage.children[i] !== el) stage.insertBefore(el, stage.children[i] || null); });
+  let toast = stage._toastEl;
+  if (stage._toast) {
+    if (!toast) { toast = document.createElement("div"); toast.className = "toast"; stage._toastEl = toast; }
+    toast.textContent = `🔊 ${stage._toast}`;
+    stage.appendChild(toast);
+  } else if (toast) { toast.remove(); stage._toastEl = null; }
+  tickTimers();
+}
+function tickTimers() {
+  const now = Date.now();
+  for (const st of stagesList) {
+    if (!st._state || !st._hasTimer) continue;
+    st.querySelectorAll(".tm[data-tm]").forEach((el) => {
+      const w = st._state.widgets.find((x) => x.id === el.dataset.tm);
+      if (!w || w.type !== "timer") return;
+      const v = timerView(w.data, now);
+      if (el.textContent !== v.text) el.textContent = v.text;
+      el.classList.toggle("end", v.end);
+    });
+  }
+}
+setInterval(tickTimers, 250);
+function fitStage(box, stage, canvas) {
+  const size = canvasSize(canvas);
+  const bw = box.clientWidth || size.w, bh = box.clientHeight || size.h;
+  const k = Math.min(bw / size.w, bh / size.h) || 1;
+  stage.style.transform = `scale(${k})`;
+  stage.style.left = `${Math.max(0, (bw - size.w * k) / 2)}px`;
+  stage.style.top = `${Math.max(0, (bh - size.h * k) / 2)}px`;
+  stage._k = k;
+}
+
+let roomCode = INITIAL_ROOM;
+let liveState = defaultState();
+let draftState = clone(liveState);
+let draftDirty = false;
+let selectedId = null;
+let spamAlerts = [];
+const activeModerators = new Map();
+const seenEventIds = new Set();
+const seenEventQueue = [];
+let masterVolume = 0.8;
+let broadcastChannel = null;
+const ui = { showHidden: true, place: true, snap: true, grid: false, autoApply: false };
+
+function baseTopic() { return `${TOPIC_PREFIX}/${roomCode}`; }
+function markSeenEvent(eventId) {
+  if (!eventId) return false;
+  if (seenEventIds.has(eventId)) return true;
+  seenEventIds.add(eventId); seenEventQueue.push(eventId);
+  if (seenEventQueue.length > 400) seenEventIds.delete(seenEventQueue.shift());
+  return false;
+}
+function newEventId() { return `evt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`; }
+function getModName() {
+  const input = document.getElementById("modNameInput");
+  const val = input ? input.value.trim() : "";
+  return val || `Mod-${SESSION_ID.slice(-4)}`;
+}
+function findWidget(state, ref) {
+  if (typeof ref !== "string" || !ref) return null;
+  const r = ref.toLowerCase();
+  return state.widgets.find((w) => w.id === ref) || state.widgets.find((w) => w.key && w.key === r) || null;
+}
+function selectedWidget() { return draftState.widgets.find((w) => w.id === selectedId) || null; }
+
+const PATH_TOP = ["x", "y", "scale", "rotation", "opacity"];
+function applyPath(w, path, value, isInc) {
+  const parts = String(path).split(".").slice(0, 4);
+  let obj, rest;
+  if (parts[0] === "data" && parts.length >= 2) { obj = w.data; rest = parts.slice(1); }
+  else if (parts[0] === "style" && parts.length === 2) { obj = w.style; rest = parts.slice(1); }
+  else if (parts.length === 1 && PATH_TOP.includes(parts[0])) { obj = w; rest = parts; }
+  else return false;
+  for (let i = 0; i < rest.length - 1; i++) {
+    const k = rest[i];
+    if (Array.isArray(obj) ? !(/^\d{1,2}$/.test(k) && Number(k) < obj.length) : !hasOwn(obj, k)) return false;
+    obj = obj[k];
+    if (!obj || typeof obj !== "object") return false;
+  }
+  const last = rest[rest.length - 1];
+  if (Array.isArray(obj) ? !(/^\d{1,2}$/.test(last) && Number(last) < obj.length) : !hasOwn(obj, last)) return false;
+  const cur = obj[last];
+  if (isInc) {
+    if (typeof cur !== "number" || typeof value !== "number" || !Number.isFinite(value)) return false;
+    obj[last] = cur + value;
+  } else {
+    if (cur !== null && typeof cur !== typeof value) return false;
+    obj[last] = value;
+  }
+  return true;
+}
+function replaceWidget(state, w) {
+  syncWidgetLayoutFromTop(w, state.canvas);
+  const clean = sanitizeWidget(w, state.canvas);
+  if (!clean) return false;
+  const i = state.widgets.findIndex((x) => x.id === w.id);
+  if (i < 0) return false;
+  state.widgets[i] = clean;
+  return true;
+}
+function applyOpToState(state, op, rawPatch) {
+  const p = asObj(rawPatch), res = { changed: false, shown: [] };
+  const show = (w, ms) => { if (!w.visible) res.changed = true; w.visible = true; res.shown.push({ id: w.id, ms: Math.floor(clampNum(ms, 0, 3600000, 0)) || w.autoHideMs || 0 }); };
+  const counterLike = (w, patch) => {
+    if (w.type !== "counter") return false;
+    const base = patch.mode === "delta" ? w.data.value + clampNum(patch.delta, -1e6, 1e6, 0) : clampNum(patch.value, 0, 1e9, 0);
+    w.data.value = Math.floor(clampNum(base, 0, 1e9, 0));
+    return true;
+  };
+  if (op === "chest_update" || op === "counter_update") {
+    const w = findWidget(state, op === "chest_update" ? (p.ref || "chest") : p.ref);
+    if (!w || !counterLike(w, p)) return res;
+    res.changed = true; if (p.show !== false) show(w, p.durationMs); replaceWidget(state, w);
+  } else if (op === "text_show") {
+    const w = findWidget(state, p.ref || "text");
+    if (!w || w.type !== "text") return res;
+    w.data.text = safeStr(p.text, 300);
+    if (p.visible === false) w.visible = false; else show(w, p.durationMs);
+    res.changed = true; replaceWidget(state, w);
+  } else if (op === "image_show") {
+    const w = findWidget(state, p.ref || "image");
+    const url = sanitizeImageRef(p.url);
+    if (!w || w.type !== "image" || !url) return res;
+    w.data.src = url;
+    if (p.visible === false) w.visible = false; else show(w, p.durationMs);
+    res.changed = true; replaceWidget(state, w);
+  } else if (op === "clear_all") {
+    for (const w of state.widgets) if (w.visible) { w.visible = false; res.changed = true; }
+  } else if (op === "widget_show") {
+    const w = findWidget(state, p.ref);
+    if (!w) return res;
+    const want = p.visible === "toggle" ? !w.visible : p.visible !== false;
+    if (want) show(w, p.durationMs); else if (w.visible) { w.visible = false; res.changed = true; }
+  } else if (op === "widget_update") {
+    const w = findWidget(state, p.ref);
+    if (!w) return res;
+    const work = clone(w);
+    let any = false;
+    for (const [path, v] of Object.entries(asObj(p.set)).slice(0, 12)) any = applyPath(work, path, v, false) || any;
+    for (const [path, v] of Object.entries(asObj(p.inc)).slice(0, 12)) any = applyPath(work, path, v, true) || any;
+    if (typeof p.visible === "boolean") { work.visible = p.visible; any = true; }
+    if (!any) return res;
+    if (replaceWidget(state, work)) { res.changed = true; if (work.visible && !w.visible) res.shown.push({ id: w.id, ms: Math.floor(clampNum(p.durationMs, 0, 3600000, 0)) || w.autoHideMs || 0 }); }
+  } else if (op === "poll_vote") {
+    const w = findWidget(state, p.ref);
+    if (!w || w.type !== "poll") return res;
+    if (p.reset === true) w.data.options.forEach((o) => { o.votes = 0; });
+    else {
+      const idx = Math.floor(clampNum(p.option, 1, 8, 0)) - 1;
+      if (idx < 0 || idx >= w.data.options.length) return res;
+      w.data.options[idx].votes = Math.max(0, w.data.options[idx].votes + Math.floor(clampNum(p.delta, -1e6, 1e6, 1)));
+    }
+    if (p.show === true) show(w, p.durationMs);
+    res.changed = true; replaceWidget(state, w);
+  } else if (op === "timer_ctl") {
+    const w = findWidget(state, p.ref);
+    if (!w || w.type !== "timer") return res;
+    const d = w.data, now = Date.now();
+    const elapsed = d.base + (d.running && d.startedAt ? Math.max(0, now - d.startedAt) : 0);
+    if (p.action === "start") { if (!d.running) { d.running = true; d.startedAt = now; } show(w, 0); }
+    else if (p.action === "pause") { if (d.running) { d.base = elapsed; d.running = false; d.startedAt = 0; } }
+    else if (p.action === "reset") { d.running = false; d.startedAt = 0; d.base = 0; }
+    else if (p.action === "set") { d.durationSec = Math.floor(clampNum(p.seconds, 1, 359999, d.durationSec)); d.running = false; d.startedAt = 0; d.base = 0; }
+    else return res;
+    res.changed = true; replaceWidget(state, w);
+  }
+  return res;
+}
+
+const autoHideTimers = new Map();
+function cancelAutoHide(id) { clearTimeout(autoHideTimers.get(id)); autoHideTimers.delete(id); }
+function cancelAllAutoHide() { for (const t of autoHideTimers.values()) clearTimeout(t); autoHideTimers.clear(); }
+function scheduleAutoHide(id, ms) {
+  cancelAutoHide(id);
+  if (!(ms > 0)) return;
+  autoHideTimers.set(id, setTimeout(() => {
+    autoHideTimers.delete(id);
+    commitOp("widget_show", { ref: id, visible: false }, "auto", Date.now());
+  }, ms));
+}
+
+function commitOp(op, patch, triggeredBy, eventTimestamp) {
+  const next = clone(liveState);
+  const res = applyOpToState(next, op, patch);
+  let draftChanged = false;
+  if (MODE === "control" && draftDirty) draftChanged = applyOpToState(draftState, op, patch).changed;
+  if (!res.changed && !draftChanged) return false;
+  if (res.changed) {
+    next.rev = (next.rev || 0) + 1;
+    next.updatedAt = Math.max(liveState.updatedAt, clampNum(eventTimestamp, 0, Date.now() + MAX_CLOCK_SKEW_MS, Date.now()));
+    next.updatedBy = safeStr(triggeredBy, 40) || "bot";
+    liveState = next;
+    if (op === "clear_all") for (const w of next.widgets) cancelAutoHide(w.id);
+    for (const s of res.shown) scheduleAutoHide(s.id, s.ms);
+    for (const w of next.widgets) if (!w.visible) cancelAutoHide(w.id);
+  }
+  if (MODE === "control") {
+    if (!draftDirty) draftState = clone(liveState);
+    onModelChanged({ inspector: true, soft: true });
+    if (res.changed) persistLiveSoon();
+  } else {
+    renderAll();
+  }
+  return true;
+}
+function publishOp(op, patch) {
+  const envelope = { eventId: newEventId(), senderId: SESSION_ID, type: "overlay_patch", triggeredBy: getModName(), timestamp: Date.now(), payload: { op, patch } };
+  markSeenEvent(envelope.eventId);
+  publishAll("overlay/patch", envelope, false);
+  if (broadcastChannel) broadcastChannel.postMessage({ topic: "overlay/patch", data: envelope });
+  return commitOp(op, patch, envelope.triggeredBy, envelope.timestamp);
+}
+
+function applyRemoteLiveState(incoming, senderId) {
+  if (!incoming || typeof incoming !== "object") return;
+  if (Number(incoming.updatedAt) > Date.now() + MAX_CLOCK_SKEW_MS) return;
+  const next = sanitizeState(incoming);
+  const isNewer = next.updatedAt > liveState.updatedAt || (next.updatedAt === liveState.updatedAt && next.rev > liveState.rev);
+  if (!isNewer) return;
+  liveState = next;
+  for (const w of next.widgets) if (!w.visible) cancelAutoHide(w.id);
+  for (const id of [...autoHideTimers.keys()]) if (!next.widgets.some((w) => w.id === id)) cancelAutoHide(id);
+  if (MODE === "overlay") { renderAll(); return; }
+  if (!draftDirty) {
+    draftState = clone(liveState);
+    if (!draftState.widgets.some((w) => w.id === selectedId)) selectedId = null;
+    histReset();
+    onModelChanged({ inspector: true, soft: true });
+  } else if (senderId !== SESSION_ID) {
+    document.getElementById("conflictBannerText").textContent = `${liveState.updatedBy || "Otro moderador"} aplicó la rev ${liveState.rev} mientras editabas tu borrador.`;
+    document.getElementById("conflictBanner").classList.remove("hidden");
+  }
+  updateDraftBadge();
+}
+function pushDraftToLive() {
+  const next = sanitizeState(draftState);
+  next.rev = Math.max(liveState.rev, next.rev || 0) + 1;
+  next.updatedAt = Math.max(Date.now(), liveState.updatedAt + 1);
+  next.updatedBy = getModName();
+  cancelAllAutoHide();
+  liveState = clone(next);
+  draftState = clone(next);
+  draftDirty = false;
+  document.getElementById("conflictBanner").classList.add("hidden");
+  publishReferencedAssets(next);
+  publishState(next);
+  onModelChanged({ inspector: false });
+  updateDraftBadge();
+}
+function publishState(state) {
+  const envelope = { eventId: newEventId(), senderId: SESSION_ID, state };
+  markSeenEvent(envelope.eventId);
+  publishAll("state", envelope, true);
+  if (broadcastChannel) broadcastChannel.postMessage({ topic: "state", data: envelope });
+}
+// El moderador con el id de sesión "menor" guarda el estado tras acciones rápidas/patches del bot (el overlay recién abierto lo recibe retenido).
+function isPersister() {
+  const now = Date.now();
+  for (const [sid, info] of activeModerators) if (sid !== SESSION_ID && now - info.lastSeen <= 45000 && sid < SESSION_ID) return false;
+  return true;
+}
+let persistTimer = null;
+function persistLiveSoon() {
+  if (MODE !== "control") return;
+  clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => { if (isPersister()) publishState(liveState); }, 700);
+}
+
+let hist = [], histIdx = -1, histTimer = null;
+function histReset() { hist = [JSON.stringify(draftState)]; histIdx = 0; }
+function histCommit() {
+  clearTimeout(histTimer); histTimer = null;
+  const s = JSON.stringify(draftState);
+  if (hist[histIdx] === s) return;
+  hist = hist.slice(0, histIdx + 1); hist.push(s);
+  if (hist.length > 80) hist.shift();
+  histIdx = hist.length - 1;
+}
+function undoRedo(dir) {
+  histCommit();
+  const to = histIdx + dir;
+  if (to < 0 || to >= hist.length) return;
+  histIdx = to;
+  draftState = JSON.parse(hist[histIdx]);
+  if (!draftState.widgets.some((w) => w.id === selectedId)) selectedId = null;
+  markDirty(true);
+  onModelChanged({ inspector: true });
+}
+function markDirty(skipHist) {
+  draftDirty = true;
+  if (!skipHist) { clearTimeout(histTimer); histTimer = setTimeout(histCommit, 350); }
+  updateDraftBadge();
+  if (ui.autoApply) { clearTimeout(markDirty._t); markDirty._t = setTimeout(() => { if (draftDirty) pushDraftToLive(); }, 250); }
+}
+
+function renderAll() {
+  if (MODE === "overlay") {
+    const stage = document.getElementById("liveStage");
+    const canvas = activeCanvasOf(liveState);
+    renderStage(stage, liveState, { editor: false, canvas });
+    fitStage(document.getElementById("overlayRoot"), stage, canvas);
+  } else {
+    renderEditorStage();
+  }
+}
+
+let audioCtx = null, soundToastTimer = null;
+function playFallbackTone(freq = 440, duration = 0.22) {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.18 * masterVolume, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + duration);
+  } catch (_) {}
+}
+const soundCache = new Map();
+const playingSounds = new Map();
+function soundBase(id) {
+  let c = soundCache.get(id);
+  if (!c) {
+    const url = CUSTOM_AUDIO_URLS[id];
+    if (!url) return null;
+    const el = new Audio();
+    el.preload = "auto";
+    c = { el, failed: false };
+    el.addEventListener("error", () => { c.failed = true; }, { once: true });
+    el.src = url;
+    soundCache.set(id, c);
+  }
+  return c;
+}
+function preloadSounds() { for (const s of SOUND_ITEMS) soundBase(s.id); }
+function stopSound(id) {
+  const a = playingSounds.get(id);
+  if (!a) return;
+  playingSounds.delete(id);
+  try { a.pause(); } catch (_) {}
+}
+function playSoundFile(item, vol) {
+  const c = soundBase(item.id);
+  if (!c || c.failed) return false;
+  stopSound(item.id);
+  if (playingSounds.size >= MAX_SIMULTANEOUS_SOUNDS) stopSound(playingSounds.keys().next().value);
+  const a = c.el.cloneNode();
+  a.volume = vol;
+  playingSounds.set(item.id, a);
+  let fellBack = false;
+  const done = () => { if (playingSounds.get(item.id) === a) playingSounds.delete(item.id); };
+  const fallback = () => { done(); if (!fellBack) { fellBack = true; playFallbackTone(item.freq); } };
+  a.addEventListener("ended", done, { once: true });
+  a.addEventListener("error", () => { c.failed = true; fallback(); }, { once: true });
+  const p = a.play();
+  // AbortError = se reinició o se cortó a propósito (stopSound), no es un fallo.
+  if (p && p.catch) p.catch((err) => { if (!err || err.name !== "AbortError") fallback(); });
+  return true;
+}
+function playSoundEffect(soundId, volumeOverride) {
+  const item = SOUND_ITEMS.find((s) => s.id === soundId);
+  if (!item) return;
+  const vol = typeof volumeOverride === "number" && Number.isFinite(volumeOverride) ? Math.max(0, Math.min(1, volumeOverride)) : masterVolume;
+  if (!playSoundFile(item, vol)) playFallbackTone(item.freq);
+  for (const st of stagesList) st._toast = `${item.emoji} ${item.label}`;
+  renderAll();
+  clearTimeout(soundToastTimer);
+  soundToastTimer = setTimeout(() => { for (const st of stagesList) st._toast = null; renderAll(); }, 2600);
+}
+
+function renderSpamAlerts() {
+  if (MODE !== "control") return;
+  const container = document.getElementById("spamAlertsContainer");
+  const badge = document.getElementById("spamUnreadBadge");
+  const pendingCount = spamAlerts.filter((a) => a.status === "pending").length;
+  badge.textContent = String(pendingCount);
+  badge.classList.toggle("hidden", pendingCount === 0);
+  if (spamAlerts.length === 0) {
+    container.innerHTML = `<div class="empty">Sin alertas de spam pendientes. Las detecciones del bot aparecerán aquí en tiempo real.</div>`;
+    return;
+  }
+  container.innerHTML = spamAlerts.slice(0, 30).map((a) => {
+    const pending = a.status === "pending";
+    const status = pending ? `<span class="pill warn">⏳ Pendiente</span>` : `<span class="pill info">${escapeHtml(a.statusLabel || a.status)}</span>`;
+    const id = escapeHtml(a.alertId);
+    const buttons = pending ? `<div class="row wrap" style="margin-top:7px">
+      <button data-spam-act="muted" data-alert-id="${id}" class="btn sm ok spam-action-btn">✅ Silenciado</button>
+      <button data-spam-act="escalated" data-alert-id="${id}" class="btn sm bad spam-action-btn">🛑 Escalar/Banear</button>
+      <button data-spam-act="dismissed" data-alert-id="${id}" class="btn sm spam-action-btn">☑️ Descartar</button></div>` : "";
+    return `<article class="spam ${escapeHtml(a.status)}">
+      <div class="row" style="justify-content:space-between;gap:6px"><b>@${escapeHtml(a.username)} <span class="dim" style="font-weight:400">(${escapeHtml(a.repeatCount)}x en ${escapeHtml(a.elapsedSeconds)}s • #${escapeHtml(a.offenseNumber)})</span></b>${status}</div>
+      <div class="msgbox">${escapeHtml(a.message)}</div>
+      <div style="margin-top:5px;font-size:11px;color:#fcd34d">Sugerido: <b>${escapeHtml(a.suggestedAction)}</b></div>${buttons}</article>`;
+  }).join("");
+  container.querySelectorAll(".spam-action-btn").forEach((btn) => btn.addEventListener("click", () => {
+    const alertId = btn.dataset.alertId, status = btn.dataset.spamAct, moderator = getModName();
+    applySpamActionLocally(alertId, status, moderator, "Overlay");
+    const envelope = { eventId: newEventId(), senderId: SESSION_ID, type: "spam_action", payload: { alertId, status, moderator, source: "overlay" } };
+    markSeenEvent(envelope.eventId);
+    publishAll("mod/spam_actions", envelope, false);
+  }));
+}
+function applySpamActionLocally(alertId, status, moderator, source) {
+  if (!SPAM_STATUSES.includes(status) || status === "pending") return;
+  const target = spamAlerts.find((a) => a.alertId === alertId);
+  if (!target) return;
+  moderator = safeStr(moderator, 40) || "Mod";
+  target.status = status;
+  const labelMap = { muted: "✅ Silenciado", escalated: "🛑 Escalado", dismissed: "☑️ Descartado" };
+  target.statusLabel = `${labelMap[status] || status} por ${moderator} (${source})`;
+  renderSpamAlerts();
+}
+function handleIncomingSpamAlert(payload) {
+  if (MODE !== "control" || !payload || typeof payload.alertId !== "string" || !payload.alertId) return;
+  if (spamAlerts.some((a) => a.alertId === payload.alertId)) return;
+  spamAlerts.unshift({
+    alertId: safeStr(payload.alertId, 40), username: safeStr(payload.username, 60), message: safeStr(payload.message, 220),
+    repeatCount: clampNum(payload.repeatCount, 0, 9999, 0), elapsedSeconds: clampNum(payload.elapsedSeconds, 0, 99999, 0),
+    offenseNumber: clampNum(payload.offenseNumber, 0, 9999, 1), suggestedAction: safeStr(payload.suggestedAction, 40),
+    status: SPAM_STATUSES.includes(payload.status) ? payload.status : "pending"
+  });
+  if (spamAlerts.length > 50) spamAlerts = spamAlerts.slice(0, 50);
+  renderSpamAlerts();
+  const ping = document.getElementById("spamPingToggle");
+  if (ping && ping.checked) playFallbackTone(780, 0.16);
+}
+
+function renderPresence() {
+  if (MODE !== "control") return;
+  const now = Date.now();
+  for (const [sid, info] of activeModerators.entries()) if (sid !== SESSION_ID && now - info.lastSeen > 45000) activeModerators.delete(sid);
+  activeModerators.set(SESSION_ID, { name: getModName(), lastSeen: now });
+  const count = activeModerators.size;
+  document.getElementById("presenceBadge").textContent = count === 1 ? "👥 1 mod conectado" : `👥 ${count} mods conectados`;
+  document.getElementById("activeModsList").innerHTML = Array.from(activeModerators.entries()).map(([sid, info]) => {
+    const me = sid === SESSION_ID;
+    return `<span class="pill ${me ? "info" : "ok"}">${escapeHtml(info.name)}${me ? " (tú)" : ""}</span>`;
+  }).join("");
+}
+function publishPresence() {
+  if (MODE !== "control") return;
+  publishAll(`presence/${SESSION_ID}`, { sessionId: SESSION_ID, name: getModName(), lastSeen: Date.now() }, true);
+  renderPresence();
+}
+
+const conns = [];
+function setMqttBadge() {
+  const el = document.getElementById("mqttBadge");
+  if (!el) return;
+  const ok = conns.filter((c) => c.ok);
+  if (!conns.length) { el.textContent = "⚠️ Librería MQTT no cargada (¿sin internet?)"; el.className = "pill bad"; return; }
+  if (ok.length === 0) { el.textContent = USE_LOCAL ? "🟡 Sin conexión con el bot (¿está abierto?), reintentando..." : "🟡 MQTT desconectado, reintentando..."; el.className = "pill warn"; return; }
+  el.textContent = USE_LOCAL ? `🟢 ${ok.map((c) => c.broker.name).join(" + ")}` : `🟢 MQTT ${ok.length}/${conns.length} (${ok.map((c) => c.broker.name).join(" + ")})`;
+  el.className = ok.length === conns.length ? "pill ok" : "pill warn";
+}
+// data === "" borra un mensaje retenido
+function publishAll(subtopic, data, retain = false) {
+  const payload = typeof data === "string" ? data : JSON.stringify(data);
+  for (const c of conns) {
+    if (c.client && c.client.connected) {
+      try { c.client.publish(`${baseTopic()}/${subtopic}`, payload, { qos: 1, retain }); } catch (_) {}
+    }
+  }
+}
+function disconnectAll() {
+  while (conns.length) {
+    const c = conns.pop();
+    c.dead = true;
+    try { c.client.end(true); } catch (_) {}
+  }
+}
+// Cliente del servidor local con la misma interfaz que usa este archivo de mqtt.js (on/subscribe/publish/end).
+function localConnect(url, opts) {
+  const handlers = {};
+  let ws = null, closed = false, timer = null, delay = 1000;
+  const send = (o) => { try { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); } catch (_) {} };
+  const emit = (ev, ...a) => (handlers[ev] || []).forEach((f) => { try { f(...a); } catch (err) { console.error(err); } });
+  const c = {
+    connected: false,
+    on(ev, fn) { (handlers[ev] ||= []).push(fn); return c; },
+    subscribe(topic) { send({ op: "sub", topic }); },
+    publish(topic, payload, o) { send({ op: "pub", topic, payload: String(payload), retain: !!(o && o.retain) }); },
+    end() { closed = true; clearTimeout(timer); c.connected = false; try { if (ws) ws.close(); } catch (_) {} }
+  };
+  const retry = () => { if (closed) return; clearTimeout(timer); timer = setTimeout(open, delay); delay = Math.min(15000, delay * 2); };
+  function open() {
+    try { ws = new WebSocket(url); } catch (_) { retry(); return; }
+    ws.onopen = () => {
+      c.connected = true; delay = 1000;
+      if (opts && opts.will) send({ op: "will", topic: opts.will.topic, payload: String(opts.will.payload ?? ""), retain: !!opts.will.retain });
+      emit("connect");
+    };
+    ws.onmessage = (ev) => {
+      let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
+      if (m && m.op === "msg" && typeof m.topic === "string" && typeof m.payload === "string") emit("message", m.topic, { toString: () => m.payload });
+    };
+    ws.onerror = () => {};
+    ws.onclose = () => { c.connected = false; emit("close"); retry(); };
+  }
+  open();
+  return c;
+}
+function connectMqtt() {
+  disconnectAll();
+  for (const broker of TRANSPORTS) {
+    if (!broker.local && typeof mqtt === "undefined") continue;
+    const opts = { clientId: `ts_${SESSION_ID}_${broker.name.toLowerCase().replace(/\s+/g, "_")}`, clean: true, reconnectPeriod: 4000, connectTimeout: 8000 };
+    if (MODE === "control") opts.will = { topic: `${baseTopic()}/presence/${SESSION_ID}`, payload: "", qos: 1, retain: true };
+    const conn = { broker, client: null, ok: false, dead: false };
+    const client = broker.local ? localConnect(broker.url, opts) : mqtt.connect(broker.url, opts);
+    conn.client = client;
+    conns.push(conn);
+    client.on("connect", () => {
+      if (conn.dead) return;
+      conn.ok = true;
+      setMqttBadge();
+      const prefix = baseTopic();
+      for (const t of ["state", "events", "overlay/patch", "assets/+"]) client.subscribe(`${prefix}/${t}`, { qos: 1 });
+      if (MODE === "control") {
+        for (const t of ["mod/spam_alerts", "mod/spam_actions", "presence/+"]) client.subscribe(`${prefix}/${t}`, { qos: 1 });
+        publishPresence();
+        publishedAssets.clear();
+        publishReferencedAssets(liveState);
+      }
+    });
+    client.on("error", () => { /* el detalle llega en "close"; evita errores sin manejar */ });
+    client.on("close", () => { if (conn.dead) return; conn.ok = false; setMqttBadge(); });
+    client.on("message", (topic, rawPayload) => { if (!conn.dead) handleMessage(topic, rawPayload); });
+  }
+  setMqttBadge();
+}
+function handleMessage(topic, rawPayload) {
+  const text = rawPayload.toString();
+  const prefix = baseTopic();
+  if (topic.startsWith(`${prefix}/presence/`)) {
+    if (MODE !== "control") return;
+    const sid = safeStr(topic.split("/").pop(), 40);
+    if (!text) activeModerators.delete(sid);
+    else { try { const p = asObj(JSON.parse(text)); activeModerators.set(sid, { name: safeStr(p.name, 40) || sid, lastSeen: Date.now() }); } catch (_) {} }
+    renderPresence();
+    return;
+  }
+  if (topic.startsWith(`${prefix}/assets/`)) {
+    const id = topic.slice(`${prefix}/assets/`.length);
+    if (!/^[a-z0-9]{4,20}$/.test(id)) return;
+    if (!text) { if (assets.delete(id)) { assetsVersion++; renderAll(); if (MODE === "control") renderAssetGrid(); } return; }
+    let data; try { data = JSON.parse(text); } catch (_) { return; }
+    if (!data || typeof data !== "object" || data.senderId === SESSION_ID) return;
+    if (typeof data.eventId === "string" && markSeenEvent(data.eventId)) return;
+    addAsset(sanitizeAsset(data.asset), id);
+    return;
+  }
+  if (!text) return;
+  let data;
+  try { data = JSON.parse(text); } catch (_) { return; }
+  if (!data || typeof data !== "object" || Array.isArray(data)) return;
+  if (data.senderId === SESSION_ID) return;
+  // Los dos brokers entregan cada mensaje: se descarta la segunda copia por eventId.
+  if (typeof data.eventId === "string" && markSeenEvent(data.eventId)) return;
+  routeEnvelope(topic.slice(prefix.length + 1), data);
+}
+function routeEnvelope(sub, data) {
+  if (sub === "state" && data.state) applyRemoteLiveState(data.state, data.senderId);
+  else if (sub === "events" && data.type === "sfx" && data.payload) playSoundEffect(safeStr(data.payload.soundId, 30), data.payload.volume);
+  else if (sub === "overlay/patch" && data.payload) commitOp(safeStr(data.payload.op, 30), data.payload.patch, data.triggeredBy, data.timestamp);
+  else if (sub === "mod/spam_alerts" && data.payload) handleIncomingSpamAlert(data.payload);
+  else if (sub === "mod/spam_actions" && data.payload) applySpamActionLocally(safeStr(data.payload.alertId, 40), data.payload.status, data.payload.moderator || "Mod", data.payload.source === "discord" ? "Discord" : "Overlay");
+}
+function setupBroadcastChannel() {
+  if (!("BroadcastChannel" in window)) return;
+  if (broadcastChannel) { try { broadcastChannel.close(); } catch (_) {} }
+  broadcastChannel = new BroadcastChannel(`tiktok_overlay_${roomCode}`);
+  broadcastChannel.onmessage = (ev) => {
+    const msg = asObj(ev.data), data = asObj(msg.data);
+    if (!msg.data || data.senderId === SESSION_ID) return;
+    if (typeof data.eventId === "string" && markSeenEvent(data.eventId)) return;
+    if (msg.topic === "state" || msg.topic === "overlay/patch") routeEnvelope(msg.topic, data);
+    else if (msg.topic === "assets") addAsset(sanitizeAsset(data.asset), data.asset && data.asset.id);
+  };
+}
+
+const publishedAssets = new Set();
+function addAsset(a, expectedId) {
+  if (!a || (expectedId && a.id !== expectedId)) return false;
+  if (!assets.has(a.id) && assets.size >= MAX_ASSETS) return false;
+  assets.set(a.id, a);
+  assetsVersion++;
+  renderAll();
+  if (MODE === "control") { renderAssetGrid(); refreshAssetPickers(); }
+  return true;
+}
+function publishAsset(a) {
+  const envelope = { eventId: newEventId(), senderId: SESSION_ID, asset: a };
+  markSeenEvent(envelope.eventId);
+  publishAll(`assets/${a.id}`, envelope, true);
+  publishedAssets.add(a.id);
+  if (broadcastChannel) broadcastChannel.postMessage({ topic: "assets", data: envelope });
+}
+function assetRefsOf(state) {
+  const ids = new Set();
+  for (const w of state.widgets) {
+    for (const f of TYPES[w.type].fields) {
+      const v = w.data[f.k];
+      if (f.t === "asset" && typeof v === "string" && v.startsWith("asset:")) ids.add(v.slice(6));
+    }
+  }
+  return ids;
+}
+function publishReferencedAssets(state) {
+  for (const id of assetRefsOf(state)) {
+    const a = assets.get(id);
+    if (a && !publishedAssets.has(id)) publishAsset(a);
+  }
+}
+function saveLocalAssets() {
+  try { localStorage.setItem("ts_assets_v1", JSON.stringify([...assets.values()])); return true; } catch (_) { return false; }
+}
+function loadLocalAssets() {
+  try {
+    const raw = JSON.parse(localStorage.getItem("ts_assets_v1") || "[]");
+    if (Array.isArray(raw)) for (const item of raw.slice(0, MAX_ASSETS)) { const a = sanitizeAsset(item); if (a) assets.set(a.id, a); }
+  } catch (_) {}
+}
+function loadImageElement(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("No se pudo leer la imagen")); };
+    img.src = url;
+  });
+}
+function readAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(new Error("No se pudo leer el archivo"));
+    r.readAsDataURL(file);
+  });
+}
+async function compressImageFile(file) {
+  if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) throw new Error("Formato no admitido (usa PNG, JPG, WEBP o GIF)");
+  if (file.size > 15 * 1024 * 1024) throw new Error("El archivo supera 15 MB");
+  if (file.type === "image/gif") {
+    const uri = await readAsDataUrl(file);
+    if (uri.length > MAX_ASSET_CHARS) throw new Error(`El GIF pesa demasiado (máx. ~${Math.round(MAX_ASSET_CHARS * 0.75 / 1024)} KB). Redúcelo o usa PNG/WEBP`);
+    return uri;
+  }
+  const img = await loadImageElement(file);
+  const naturalMax = Math.max(img.naturalWidth, img.naturalHeight) || 1;
+  for (const side of [720, 560, 420, 300, 200]) {
+    const k = Math.min(1, side / naturalMax);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * k));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("El navegador no puede procesar imágenes");
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    for (const q of [0.88, 0.76, 0.62, 0.5]) {
+      let uri = canvas.toDataURL("image/webp", q);
+      if (!uri.startsWith("data:image/webp")) uri = canvas.toDataURL("image/png");
+      if (uri.length <= MAX_ASSET_CHARS) return uri;
+    }
+  }
+  throw new Error("No se pudo reducir la imagen lo suficiente");
+}
+async function handleAssetFiles(fileList) {
+  const status = document.getElementById("assetStatus");
+  const msgs = [], newIds = [];
+  for (const file of Array.from(fileList || []).slice(0, 8)) {
+    try {
+      if (assets.size >= MAX_ASSETS) throw new Error(`Máximo ${MAX_ASSETS} imágenes: borra alguna`);
+      const uri = await compressImageFile(file);
+      let id = "";
+      while (id.length < 8) id += Math.random().toString(36).slice(2);
+      id = id.slice(0, 10);
+      const a = sanitizeAsset({ id, name: file.name.replace(/\.[^.]+$/, ""), uri });
+      if (!a) throw new Error("Imagen no válida");
+      assets.set(a.id, a); assetsVersion++;
+      publishAsset(a);
+      newIds.push(a.id);
+      msgs.push(`✅ ${a.name} (${Math.round(a.uri.length * 0.75 / 1024)} KB)`);
+    } catch (err) {
+      msgs.push(`⚠️ ${file.name}: ${err.message}`);
+    }
+  }
+  if (!saveLocalAssets()) msgs.push("⚠️ No cupo en el almacenamiento local del navegador (se enviaron al overlay igualmente)");
+  if (status) status.textContent = msgs.join(" · ");
+  renderAssetGrid(); refreshAssetPickers(); renderAll();
+  return newIds;
+}
+function deleteAsset(id) {
+  if (!assets.delete(id)) return;
+  assetsVersion++;
+  publishedAssets.delete(id);
+  publishAll(`assets/${id}`, "", true);
+  saveLocalAssets();
+  renderAssetGrid(); refreshAssetPickers(); renderAll();
+}
+
+const PRESETS = [];
+function pre(group, id, label, icon, type, patch) { PRESETS.push({ id, group, label, icon, type, patch }); }
+const G_CNT = "Contadores", G_POLL = "Votaciones", G_TIME = "Temporizadores", G_SCORE = "Marcadores", G_PROG = "Progreso y vidas", G_TXT = "Texto", G_LIST = "Listas", G_GAME = "Insignias de juego", G_IMG = "Imagen", G_EXT = "Externo y Código";
+const cnt = (name, key, label, icon, theme, x, y, extra = {}) => ({ name, key, x, y, style: { theme }, data: { label, icon, ...extra } });
+
+pre(G_CNT, "muertes", "Conteo de muertes", "💀", "counter", cnt("Muertes", "muertes", "MUERTES", "💀", "death", 12, 12));
+pre(G_CNT, "victorias", "Contador de victorias", "🏆", "counter", cnt("Victorias", "victorias", "VICTORIAS", "🏆", "victory", 12, 26));
+pre(G_CNT, "kills", "Kills / eliminaciones", "🎯", "counter", cnt("Kills", "kills", "KILLS", "🎯", "dark", 12, 40));
+pre(G_CNT, "intentos", "Intentos", "🔁", "counter", cnt("Intentos", "intentos", "INTENTO", "🔁", "retro", 12, 54));
+pre(G_CNT, "ronda", "Ronda / nivel", "🔔", "counter", cnt("Ronda", "ronda", "RONDA", "🔔", "neon", 88, 12));
+pre(G_CNT, "racha", "Racha", "🔥", "counter", cnt("Racha", "racha", "RACHA", "🔥", "sunset", 88, 26));
+pre(G_CNT, "rosas", "Rosas / regalos TikTok", "🌹", "counter", cnt("Rosas", "rosas", "ROSAS", "🌹", "glass", 88, 40));
+pre(G_CNT, "seguidores", "Nuevos seguidores", "➕", "counter", cnt("Seguidores", "seguidores", "NUEVOS SEGUIDORES", "👤", "clean", 88, 54, { size: 56 }));
+pre(G_CNT, "cofres", "Cofres", "🧰", "counter", cnt("Cofres", "cofres", "COFRES", "🧰", "neon", 14, 14));
+pre(G_CNT, "dinero", "Dinero (GTA / RP)", "💵", "counter", cnt("Dinero", "dinero", "DINERO", "💵", "gta", 86, 10, { prefix: "$", size: 56 }));
+pre(G_CNT, "dias", "Días sobrevividos", "📅", "counter", cnt("Días", "dias", "DÍA", "📅", "minecraft", 12, 12, { size: 56 }));
+pre(G_CNT, "contador_min", "Contador minimalista", "🔢", "counter", { name: "Contador", key: "contador", x: 50, y: 50, style: { theme: "plain" }, data: { label: "", icon: "", layout: "numonly", size: 120 } });
+
+pre(G_POLL, "voto_sino", "Votación Sí / No", "🗳️", "poll", { name: "Votación Sí/No", key: "votacion", x: 80, y: 50, data: { question: "¿Lo hago?", options: [{ label: "SÍ", votes: 0 }, { label: "NO", votes: 0 }] } });
+pre(G_POLL, "voto_ab", "A vs B", "🅰️", "poll", { name: "Votación A vs B", key: "votacion", x: 80, y: 50, style: { theme: "neon" }, data: { question: "Elige un bando", options: [{ label: "Equipo A", votes: 0 }, { label: "Equipo B", votes: 0 }] } });
+pre(G_POLL, "voto_3", "Votación 3 opciones", "3️⃣", "poll", { name: "Votación 3", key: "votacion", x: 80, y: 50, style: { theme: "glass" }, data: { question: "¿Qué hacemos ahora?", options: [{ label: "Opción 1", votes: 0 }, { label: "Opción 2", votes: 0 }, { label: "Opción 3", votes: 0 }] } });
+pre(G_POLL, "voto_juego", "¿Qué jugamos?", "🎮", "poll", { name: "¿Qué jugamos?", key: "juegos", x: 80, y: 50, style: { theme: "fortnite" }, data: { question: "¿Qué jugamos?", options: [{ label: "Fortnite", votes: 0 }, { label: "Minecraft", votes: 0 }, { label: "Valorant", votes: 0 }, { label: "Otro", votes: 0 }] } });
+pre(G_POLL, "voto_5", "Votación 5 opciones", "🔟", "poll", { name: "Votación 5", key: "votacion", x: 80, y: 50, data: { question: "Vota con el número", barH: 18, options: [1, 2, 3, 4, 5].map((n) => ({ label: `Opción ${n}`, votes: 0 })) } });
+pre(G_POLL, "voto_chico", "Encuesta compacta", "📊", "poll", { name: "Encuesta", key: "encuesta", x: 85, y: 70, style: { theme: "dark" }, data: { question: "Encuesta rápida", qsize: 24, w: 400, barH: 14, showVotes: false, options: [{ label: "Sí", votes: 0 }, { label: "No", votes: 0 }] } });
+
+pre(G_TIME, "t_5min", "Cuenta atrás 5 min", "⏳", "timer", { name: "Cuenta atrás", key: "timer", x: 50, y: 12, style: { theme: "neon" }, data: { label: "EMPEZAMOS EN", mode: "down", durationSec: 300 } });
+pre(G_TIME, "t_10min", "Descanso 10 min", "☕", "timer", { name: "Descanso", key: "descanso", x: 50, y: 50, style: { theme: "glass" }, data: { label: "VOLVEMOS EN", mode: "down", durationSec: 600, size: 140, endText: "¡YA VOLVÍ!" } });
+pre(G_TIME, "t_ronda", "Ronda 60 s", "⏱️", "timer", { name: "Ronda", key: "ronda_t", x: 50, y: 10, style: { theme: "alert" }, data: { label: "RONDA", mode: "down", durationSec: 60 } });
+pre(G_TIME, "t_crono", "Cronómetro", "⏲️", "timer", { name: "Cronómetro", key: "crono", x: 88, y: 10, style: { theme: "dark" }, data: { label: "TIEMPO", mode: "up", size: 70 } });
+pre(G_TIME, "t_speedrun", "Speedrun", "🏃", "timer", { name: "Speedrun", key: "speedrun", x: 85, y: 90, style: { theme: "arcade" }, data: { label: "SPEEDRUN", mode: "up", size: 56 } });
+
+pre(G_SCORE, "m_ab", "Equipo A vs B", "🆚", "scoreboard", { name: "Marcador", key: "marcador", x: 50, y: 9 });
+pre(G_SCORE, "m_vd", "Victorias vs Derrotas", "✌️", "scoreboard", { name: "V / D", key: "vd", x: 50, y: 9, data: { nameA: "VICTORIAS", nameB: "DERROTAS", colorA: "#34d399", colorB: "#fb7185", sep: "–", size: 70 } });
+pre(G_SCORE, "m_cs2", "CS2 · CT vs T", "💣", "scoreboard", { name: "CS2 Rondas", key: "rondas", x: 50, y: 9, style: { theme: "cs2" }, data: { nameA: "CT", nameB: "T", colorA: "#6f9fe0", colorB: "#de9b35", sub: "RONDA 1", sep: ":" } });
+pre(G_SCORE, "m_val", "Valorant · rondas", "🎯", "scoreboard", { name: "Valorant Rondas", key: "rondas", x: 50, y: 9, style: { theme: "valorant" }, data: { nameA: "NOSOTROS", nameB: "ELLOS", colorA: "#5eead4", colorB: "#ff4655", sub: "RONDA 1", sep: ":" } });
+pre(G_SCORE, "m_chat", "Streamer vs Chat", "💬", "scoreboard", { name: "Streamer vs Chat", key: "vschat", x: 50, y: 9, style: { theme: "fortnite" }, data: { nameA: "STREAMER", nameB: "CHAT", colorA: "#fde047", colorB: "#67e8f9", sep: "VS" } });
+pre(G_SCORE, "kda", "KDA", "⚔️", "kda", { name: "KDA", key: "kda", x: 88, y: 88 });
+pre(G_SCORE, "kda_val", "KDA Valorant", "🔫", "kda", { name: "KDA Valorant", key: "kda", x: 88, y: 88, style: { theme: "valorant" } });
+pre(G_SCORE, "kda_lol", "KDA League of Legends", "🛡️", "kda", { name: "KDA LoL", key: "kda", x: 88, y: 88, style: { theme: "lol" } });
+
+pre(G_PROG, "p_seguidores", "Meta de seguidores", "🎉", "progress", { name: "Meta de seguidores", key: "meta", x: 50, y: 93, style: { theme: "glass" }, data: { label: "META DE SEGUIDORES", goal: 100 } });
+pre(G_PROG, "p_likes", "Meta de likes", "❤️", "progress", { name: "Meta de likes", key: "likes", x: 50, y: 93, style: { theme: "sunset", accent: "#fde047" }, data: { label: "LIKES", goal: 5000 } });
+pre(G_PROG, "p_jefe", "Vida del jefe", "👹", "progress", { name: "Vida del jefe", key: "jefe", x: 50, y: 90, style: { theme: "death" }, data: { label: "JEFE", value: 100, goal: 100, showNumbers: false, w: 900, striped: false } });
+pre(G_PROG, "p_xp", "Barra de XP", "✨", "progress", { name: "XP", key: "xp", x: 50, y: 95, style: { theme: "minecraft" }, data: { label: "XP", goal: 100, w: 800, barH: 22 } });
+pre(G_PROG, "h_mc", "Corazones Minecraft", "❤️", "hearts", { name: "Vida", key: "vida", x: 19, y: 90, style: { theme: "plain" }, data: { icon: "❤️", emptyIcon: "🖤", value: 10, max: 10 } });
+pre(G_PROG, "h_hardcore", "Vidas hardcore", "☠️", "hearts", { name: "Vidas", key: "vidas", x: 10, y: 90, style: { theme: "death" }, data: { label: "VIDAS", icon: "❤️", emptyIcon: "💔", value: 3, max: 3, size: 60 } });
+pre(G_PROG, "h_gta", "Nivel de búsqueda GTA", "⭐", "hearts", { name: "Búsqueda", key: "busqueda", x: 86, y: 18, style: { theme: "gta" }, data: { label: "BUSCADO", icon: "⭐", emptyIcon: "☆", value: 0, max: 5, size: 48 } });
+
+pre(G_TXT, "x_titulo", "Título grande sin bordes", "🔤", "text", { name: "Título", key: "titulo", x: 50, y: 14, style: { theme: "plain" }, data: { text: "TÍTULO DEL STREAM", size: 96, weight: "900" } });
+pre(G_TXT, "x_contorno", "Texto con contorno", "🖍️", "text", { name: "Texto contorno", key: "contorno", x: 50, y: 50, style: { theme: "outline" }, data: { text: "¡NO LO PUEDO CREER!", size: 110 } });
+pre(G_TXT, "x_lower", "Banner inferior", "📺", "text", { name: "Banner inferior", key: "banner", x: 28, y: 90, style: { theme: "neon" }, data: { text: "TU NOMBRE\nPlaying Fortnite", size: 40, align: "left" }, animIn: "left" });
+pre(G_TXT, "x_alerta", "Aviso de alerta", "🚨", "text", { name: "Aviso", key: "aviso", x: 50, y: 16, style: { theme: "alert" }, data: { text: "¡ATENCIÓN!", size: 64, upper: true }, animIn: "bounce", animLoop: "pulse" });
+pre(G_TXT, "x_comandos", "Comandos del chat", "⌨️", "text", { name: "Comandos", key: "comandos", x: 88, y: 60, style: { theme: "glass" }, data: { text: "!latigo  !gato  !boom\n!yamete  !rizz  !nya", size: 30, align: "left" } });
+pre(G_TXT, "x_redes", "Redes / @usuario", "📣", "text", { name: "Redes", key: "redes", x: 50, y: 95, style: { theme: "dark" }, data: { text: "@tuusuario · TikTok LIVE", size: 30 } });
+pre(G_TXT, "x_como_votar", "Cómo votar", "👆", "text", { name: "Cómo votar", key: "comovotar", x: 80, y: 82, style: { theme: "clean" }, data: { text: "Escribe 1, 2 o 3 en el chat", size: 28 } });
+pre(G_TXT, "x_mc", "Texto Minecraft", "⛏️", "text", { name: "Texto Minecraft", key: "texto_mc", x: 50, y: 50, style: { theme: "minecraft" }, data: { text: "Has muerto", size: 60 } });
+pre(G_TXT, "x_degradado", "Texto atardecer", "🌅", "text", { name: "Texto atardecer", key: "atardecer", x: 50, y: 50, style: { theme: "sunset" }, data: { text: "NUEVO RÉCORD", size: 70 } });
+
+pre(G_LIST, "l_retos", "Retos del stream", "✅", "checklist", { name: "Retos", key: "retos", x: 14, y: 50, data: { title: "RETOS DEL STREAM", items: [{ text: "Ganar una partida", done: false }, { text: "Sin morir", done: false }, { text: "100 likes", done: false }, { text: "Un reto del chat", done: false }] } });
+pre(G_LIST, "l_objetivos", "Objetivos de hoy", "📝", "checklist", { name: "Objetivos", key: "objetivos", x: 14, y: 50, style: { theme: "glass" }, data: { title: "HOY", items: [{ text: "Subir de nivel", done: false }, { text: "Conseguir 50 seguidores", done: false }] } });
+pre(G_LIST, "l_reglas", "Reglas del chat", "📜", "checklist", { name: "Reglas", key: "reglas", x: 86, y: 50, style: { theme: "clean" }, data: { title: "REGLAS", size: 26, items: [{ text: "Respeto ante todo", done: false }, { text: "Sin spam", done: false }, { text: "Disfruta el directo", done: false }] } });
+
+for (const [gid, glabel, gicon] of GAMES) pre(G_GAME, `b_${gid}`, glabel, gicon, "badge", { name: `Juego: ${glabel}`, key: "juego", x: 14, y: 90, data: { game: gid } });
+
+pre(G_IMG, "i_img", "Imagen / meme", "🖼️", "image", { name: "Imagen", key: "imagen", x: 82, y: 50 });
+pre(G_IMG, "i_logo", "Logo en esquina", "🏷️", "image", { name: "Logo", key: "logo", x: 92, y: 10, animLoop: "float", data: { w: 200 } });
+pre(G_IMG, "i_marco", "Imagen con marco", "🖼️", "image", { name: "Imagen con marco", key: "marco", x: 82, y: 50, style: { theme: "neon", bgMode: "none", borderW: 6, radius: 24 }, data: { w: 360 } });
+
+pre(G_EXT, "ext_web", "Widget Web / URL animada", "🌐", "embed", { name: "Widget Web", key: "web", x: 50, y: 50, data: { url: "", w: 480, h: 320, zoom: 100, transparent: true } });
+pre(G_EXT, "code_html", "Animación HTML / CSS / JS", "💻", "custom", {
+  name: "Animación HTML/JS", key: "codigo", x: 50, y: 18,
+  data: {
+    lang: "html", w: 460, h: 120, transparent: true,
+    code: "<div class=\"pill\"><span class=\"dot\"></span><span id=\"msg\">EN VIVO · SIGUE EL STREAM</span></div>\n<script>\nconst msgs = ['EN VIVO · SIGUE EL STREAM', '¡DALE TAP TAP A LA PANTALLA!', '¡ÚNETE AL DISCORD!'];\nlet i = 0;\nsetInterval(() => { i = (i + 1) % msgs.length; document.getElementById('msg').textContent = msgs[i]; }, 3500);\n<\/script>",
+    css: ".pill{display:flex;align-items:center;justify-content:center;gap:12px;height:100%;padding:0 24px;border-radius:999px;background:linear-gradient(135deg,rgba(14,165,233,.9),rgba(99,102,241,.9));border:2px solid rgba(255,255,255,.35);font-size:24px;font-weight:800;letter-spacing:.05em;box-shadow:0 8px 24px rgba(0,0,0,.45)}.dot{width:14px;height:14px;border-radius:50%;background:#fb7185;animation:p 1.2s infinite}@keyframes p{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.4);opacity:.4}}"
+  }
+});
+pre(G_EXT, "code_python", "Widget en Python (Pyodide)", "🐍", "custom", {
+  name: "Widget Python", key: "python", x: 50, y: 82,
+  data: {
+    lang: "python", w: 420, h: 130, transparent: true,
+    code: "import datetime\n\ndef actualizar():\n    ahora = datetime.datetime.now().strftime('%H:%M:%S')\n    st = get_state()\n    formato = st.get('canvas', '16:9')\n    render(f'''<div class=\"pycard\">\n      <div class=\"sub\">PYTHON EN VIVO · {formato}</div>\n      <div class=\"clk\">{ahora}</div>\n    </div>''')\n\nactualizar()\nset_interval(actualizar, 1000)",
+    css: ".pycard{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;border-radius:16px;background:rgba(15,23,42,.88);border:2px solid #34d399;color:#ecfdf5;font-family:Inter,sans-serif}.sub{font-size:13px;letter-spacing:.15em;color:#6ee7b7;font-weight:800}.clk{font-size:44px;font-weight:900;font-variant-numeric:tabular-nums}"
+  }
+});
+pre(G_EXT, "code_svg", "Gráfico SVG animado", "✨", "custom", {
+  name: "SVG Animado", key: "svg", x: 85, y: 18,
+  data: {
+    lang: "svg", w: 220, h: 220, transparent: true,
+    code: "<svg viewBox=\"0 0 200 200\" width=\"100%\" height=\"100%\" xmlns=\"http://www.w3.org/2000/svg\">\n  <circle cx=\"100\" cy=\"100\" r=\"80\" fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"6\" stroke-dasharray=\"120 40\">\n    <animateTransform attributeName=\"transform\" type=\"rotate\" from=\"0 100 100\" to=\"360 100 100\" dur=\"4s\" repeatCount=\"indefinite\"/>\n  </circle>\n  <circle cx=\"100\" cy=\"100\" r=\"55\" fill=\"none\" stroke=\"#f472b6\" stroke-width=\"5\" stroke-dasharray=\"70 30\">\n    <animateTransform attributeName=\"transform\" type=\"rotate\" from=\"360 100 100\" to=\"0 100 100\" dur=\"3s\" repeatCount=\"indefinite\"/>\n  </circle>\n  <text x=\"100\" y=\"108\" text-anchor=\"middle\" fill=\"#fff\" font-size=\"24\" font-weight=\"800\">LIVE</text>\n</svg>",
+    css: ""
+  }
+});
+
+const PACKS = [
+  { id: "pk_minecraft", label: "Minecraft", icon: "⛏️", desc: "insignia, vida, muertes, días", items: [["b_minecraft", { x: 14, y: 92 }], ["h_mc", { x: 19, y: 82 }], ["muertes", { x: 12, y: 12, style: { theme: "minecraft" } }], ["dias", { x: 12, y: 26 }]] },
+  { id: "pk_valorant", label: "Valorant", icon: "🎯", desc: "rondas, KDA, victorias", items: [["b_valorant", { x: 14, y: 92 }], ["m_val", {}], ["kda_val", {}], ["victorias", { x: 12, y: 12, style: { theme: "valorant" } }]] },
+  { id: "pk_cs2", label: "Counter-Strike 2", icon: "💣", desc: "rondas CT/T, KDA", items: [["b_cs2", { x: 14, y: 92 }], ["m_cs2", {}], ["kda", { style: { theme: "cs2" } }]] },
+  { id: "pk_lol", label: "League of Legends", icon: "⚔️", desc: "KDA, victorias, muertes", items: [["b_lol", { x: 14, y: 92 }], ["kda_lol", {}], ["victorias", { x: 12, y: 12, style: { theme: "lol" } }], ["muertes", { x: 12, y: 30, style: { theme: "lol" } }]] },
+  { id: "pk_fortnite", label: "Fortnite", icon: "🪂", desc: "victorias, kills, cofres", items: [["b_fortnite", { x: 14, y: 92 }], ["victorias", { x: 12, y: 12, style: { theme: "fortnite" } }], ["kills", { x: 12, y: 28, style: { theme: "fortnite" } }], ["cofres", { x: 12, y: 44 }]] },
+  { id: "pk_apex", label: "Apex Legends", icon: "🔺", desc: "campeón, kills, KDA", items: [["b_apex", { x: 14, y: 92 }], ["victorias", { x: 12, y: 12, style: { theme: "apex" }, data: { label: "CAMPEÓN", icon: "👑" } }], ["kills", { x: 12, y: 28, style: { theme: "apex" } }], ["kda", { style: { theme: "apex" } }]] },
+  { id: "pk_roblox", label: "Roblox / Obby", icon: "🧱", desc: "caídas, intentos, progreso", items: [["b_roblox", { x: 14, y: 92 }], ["muertes", { x: 12, y: 12, style: { theme: "roblox" }, data: { label: "CAÍDAS", icon: "🕳️" } }], ["intentos", { x: 12, y: 28, style: { theme: "roblox" } }], ["p_xp", { y: 94, style: { theme: "roblox" }, data: { label: "PROGRESO OBBY" } }]] },
+  { id: "pk_gta", label: "GTA / Roleplay", icon: "🚗", desc: "dinero, búsqueda, insignia", items: [["b_gta", { x: 14, y: 92 }], ["dinero", {}], ["h_gta", {}]] },
+  { id: "pk_souls", label: "Soulslike / Jefes", icon: "🗡️", desc: "muertes, jefe, intentos", items: [["b_soulslike", { x: 14, y: 92 }], ["muertes", { x: 12, y: 12 }], ["intentos", { x: 12, y: 28, style: { theme: "death" } }], ["p_jefe", {}]] },
+  { id: "pk_votacion", label: "Reto por votación", icon: "🗳️", desc: "votación + cómo votar + timer", items: [["voto_3", { x: 80, y: 45 }], ["x_como_votar", { x: 80, y: 74 }], ["t_ronda", { x: 50, y: 10, data: { label: "VOTA", durationSec: 90 } }]] },
+  { id: "pk_variety", label: "Just Chatting / Variety", icon: "💬", desc: "meta, comandos, redes, retos", items: [["p_seguidores", {}], ["x_comandos", {}], ["x_redes", { y: 85 }], ["l_retos", {}]] }
+];
+
+let userPresets = [];
+function loadUserPresets() {
+  try {
+    const raw = JSON.parse(localStorage.getItem("ts_user_presets_v1") || "[]");
+    userPresets = Array.isArray(raw) ? raw.map(sanitizeUserPreset).filter(Boolean).slice(0, 60) : [];
+  } catch (_) { userPresets = []; }
+}
+function saveUserPresets() { try { localStorage.setItem("ts_user_presets_v1", JSON.stringify(userPresets)); } catch (_) {} }
+function sanitizeUserPreset(raw) {
+  const p = asObj(raw);
+  const tmp = sanitizeWidget({ ...asObj(p.widget), id: "tmp", type: asObj(p.widget).type });
+  if (!tmp) return null;
+  const { id, visible, ...rest } = tmp;
+  return { id: typeof p.id === "string" && ID_RE.test(p.id) ? p.id : uid("u_"), label: safeStr(p.label, 40) || tmp.name, widget: rest };
+}
+function mergePatch(base, over) {
+  const o = asObj(over), out = { ...base, ...o };
+  out.style = { ...asObj(base.style), ...asObj(o.style) };
+  out.data = { ...asObj(base.data), ...asObj(o.data) };
+  return out;
+}
+function uniqueKey(state, key) {
+  if (!key) return "";
+  const keys = new Set(state.widgets.map((w) => w.key));
+  if (!keys.has(key)) return key;
+  for (let i = 2; i < 100; i++) { const k = `${key}${i}`.slice(0, 24); if (!keys.has(k)) return k; }
+  return "";
+}
+function addWidgetToDraft(type, patch) {
+  if (draftState.widgets.length >= MAX_WIDGETS) return null;
+  const p = { ...patch, id: uid("w_"), key: uniqueKey(draftState, (patch && patch.key) || ""), visible: true };
+  const w = makeWidget(type, p, draftState.canvas);
+  if (!w) return null;
+  draftState.widgets.push(w);
+  selectedId = w.id;
+  return w;
+}
+function addPreset(id) {
+  const pr = PRESETS.find((p) => p.id === id);
+  if (!pr) return;
+  if (!addWidgetToDraft(pr.type, pr.patch)) return;
+  markDirty(); onModelChanged({ inspector: true });
+}
+function addPack(id) {
+  const pk = PACKS.find((p) => p.id === id);
+  if (!pk) return;
+  let last = null;
+  for (const [pid, over] of pk.items) {
+    const pr = PRESETS.find((p) => p.id === pid);
+    if (!pr) continue;
+    const w = addWidgetToDraft(pr.type, mergePatch(pr.patch, over));
+    if (w) last = w;
+  }
+  if (last) { markDirty(); onModelChanged({ inspector: true }); }
+}
+function addUserPreset(id) {
+  const up = userPresets.find((p) => p.id === id);
+  if (!up) return;
+  if (!addWidgetToDraft(up.widget.type, up.widget)) return;
+  markDirty(); onModelChanged({ inspector: true });
+}
+
+const $ = (id) => document.getElementById(id);
+const inspectorOpen = { live: true, content: true, pos: true, style: true, anim: false, bot: false };
+
+function getPath(obj, path) {
+  let cur = obj;
+  for (const k of String(path).split(".")) { if (cur == null) return undefined; cur = cur[k]; }
+  return cur;
+}
+function setPath(obj, path, val) {
+  const parts = String(path).split(".");
+  let cur = obj;
+  for (let i = 0; i < parts.length - 1; i++) { cur = cur[parts[i]]; if (cur == null || typeof cur !== "object") return false; }
+  cur[parts[parts.length - 1]] = val;
+  return true;
+}
+function color7(c) {
+  let h = String(c || "#000000").replace("#", "");
+  if (h.length === 3 || h.length === 4) h = h.split("").map((x) => x + x).join("");
+  return `#${h.slice(0, 6).padEnd(6, "0")}`;
+}
+const attr = escapeHtml;
+function liveAttr(op, patch) { return `data-live="${attr(JSON.stringify({ op, patch }))}"`; }
+
+function numHtml(label, path, val, min, max, step, opts = {}) {
+  const slider = (max - min) <= 1000 && !opts.noSlider;
+  return `<div class="f"><label>${esc(label)}${opts.reset || ""}</label><div class="inl">${slider ? `<input type="range" data-f="${path}" data-k="num" min="${min}" max="${max}" step="${step}" value="${val}">` : ""}<input type="number" class="fld num" data-f="${path}" data-k="num" min="${min}" max="${max}" step="${step}" value="${val}" style="${slider ? "" : "width:100%"}"></div></div>`;
+}
+function selHtml(label, path, val, opts, extra = "") {
+  return `<div class="f"><label>${esc(label)}${extra}</label><select class="fld" data-f="${path}" data-k="select">${opts.map(([v, l]) => `<option value="${attr(v)}"${v === val ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`;
+}
+function colorHtml(label, path, val, reset = "") {
+  return `<div class="f"><label>${esc(label)}${reset}</label><div class="inl"><input type="color" data-f="${path}" data-k="color" value="${color7(val)}"><span class="dim" style="font-family:monospace">${esc(color7(val))}</span></div></div>`;
+}
+function assetFieldHtml(f, val, path) {
+  const cur = typeof val === "string" ? val : "";
+  const isAsset = cur.startsWith("asset:");
+  const url = resolveImg(cur);
+  const opts = [["", "— ninguna —"], ...[...assets.values()].map((a) => [`asset:${a.id}`, a.name])];
+  const url2 = !isAsset && cur ? cur : "";
+  return `<div class="f"><label>${esc(f.l)}</label>
+    <div class="row" style="gap:8px;align-items:flex-start"><div class="asset" style="width:74px;flex:none;padding:3px">${url ? `<img src="${attr(url)}" alt="" style="height:54px">` : `<div class="dim" style="height:54px;display:grid;place-items:center">sin imagen</div>`}</div>
+    <div class="grow" style="display:flex;flex-direction:column;gap:5px">
+      <select class="fld" data-f="${path}" data-k="asset">${opts.map(([v, l]) => `<option value="${attr(v)}"${v === (isAsset ? cur : "") ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>
+      <input class="fld" type="url" placeholder="…o pega una URL https://" data-f="${path}" data-k="asseturl" value="${attr(url2)}">
+      <button class="btn sm" data-upload="${path}">⬆️ Subir imagen desde tu PC</button>
+    </div></div></div>`;
+}
+function fieldHtml(f, val, path) {
+  switch (f.t) {
+    case "text": return `<div class="f"><label>${esc(f.l)}</label><input class="fld" data-f="${path}" data-k="text" maxlength="${f.max}" value="${attr(val)}"></div>`;
+    case "area": return `<div class="f"><label>${esc(f.l)}</label><textarea class="fld" data-f="${path}" data-k="text" maxlength="${f.max}" rows="3">${esc(val)}</textarea></div>`;
+    case "code": return `<div class="f"><label>${esc(f.l)}</label><textarea class="fld code-fld" spellcheck="false" data-f="${path}" data-k="text" maxlength="${f.max}" rows="7">${esc(val)}</textarea></div>`;
+    case "num": return numHtml(f.l, path, val, f.min, f.max, f.step || (f.int ? 1 : (f.max - f.min <= 10 ? 0.05 : 1)));
+    case "bool": return `<label class="row" style="gap:7px"><input type="checkbox" data-f="${path}" data-k="bool"${val ? " checked" : ""}> ${esc(f.l)}</label>`;
+    case "select": return selHtml(f.l, path, val, f.opts);
+    case "color": return colorHtml(f.l, path, val);
+    case "asset": return assetFieldHtml(f, val, path);
+    case "list": {
+      const rows = val.map((item, i) => `<div class="listrow">${f.sub.map((sf) => {
+        const p = `${path}.${i}.${sf.k}`, v = item[sf.k];
+        if (sf.t === "bool") return `<input type="checkbox" title="${attr(sf.l)}" data-f="${p}" data-k="bool"${v ? " checked" : ""}>`;
+        if (sf.t === "num") return `<input type="number" class="fld" style="width:78px;flex:none" title="${attr(sf.l)}" min="${sf.min}" max="${sf.max}" data-f="${p}" data-k="num" value="${v}">`;
+        return `<input class="fld" title="${attr(sf.l)}" maxlength="${sf.max}" data-f="${p}" data-k="text" value="${attr(v)}">`;
+      }).join("")}<button class="mini" data-del="${path}.${i}" title="Quitar">✕</button></div>`).join("");
+      return `<div class="f"><label>${esc(f.l)} <span class="dim">(${val.length}/${f.max})</span></label>${rows}${val.length < f.max ? `<button class="btn sm" data-add="${path}">＋ Añadir</button>` : ""}</div>`;
+    }
+    default: return "";
+  }
+}
+function liveActionsHtml(w) {
+  const d = w.data, ref = w.id, b = (label, op, patch, cls = "") => `<button class="btn sm ${cls}" ${liveAttr(op, patch)}>${label}</button>`;
+  const inc = (path, n) => ({ ref, inc: { [path]: n } });
+  switch (w.type) {
+    case "counter": return `<div class="row wrap">${b(`−${d.step}`, "counter_update", { ref, mode: "delta", delta: -d.step, show: false })}${b(`+${d.step}`, "counter_update", { ref, mode: "delta", delta: d.step, show: false }, "pri")}${b("Reset", "counter_update", { ref, mode: "set", value: 0, show: false })}</div>`;
+    case "poll": return `<div style="display:flex;flex-direction:column;gap:4px">${d.options.map((o, i) => `<div class="row"><span class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${i + 1}. ${esc(o.label)} <b>(${o.votes})</b></span>${b("−1", "poll_vote", { ref, option: i + 1, delta: -1 })}${b("+1", "poll_vote", { ref, option: i + 1, delta: 1 }, "pri")}${b("+5", "poll_vote", { ref, option: i + 1, delta: 5 })}</div>`).join("")}${b("↺ Reiniciar votos", "poll_vote", { ref, reset: true }, "bad")}</div>`;
+    case "timer": return `<div class="row wrap">${b("▶ Iniciar", "timer_ctl", { ref, action: "start" }, "ok")}${b("⏸ Pausar", "timer_ctl", { ref, action: "pause" })}${b("⏮ Reiniciar", "timer_ctl", { ref, action: "reset" })}</div>`;
+    case "scoreboard": return `<div class="grid2"><div class="row">${b("A −", "widget_update", inc("data.scoreA", -1))}${b("A +", "widget_update", inc("data.scoreA", 1), "pri")}</div><div class="row">${b("B −", "widget_update", inc("data.scoreB", -1))}${b("B +", "widget_update", inc("data.scoreB", 1), "pri")}</div></div>`;
+    case "progress": return `<div class="row wrap">${b("−1", "widget_update", inc("data.value", -1))}${b("+1", "widget_update", inc("data.value", 1), "pri")}${b("+10", "widget_update", inc("data.value", 10))}${b("+100", "widget_update", inc("data.value", 100))}</div>`;
+    case "hearts": return `<div class="row wrap">${b("💔 −1", "widget_update", inc("data.value", -1), "bad")}${b("❤️ +1", "widget_update", inc("data.value", 1), "pri")}${b("Llenar", "widget_update", { ref, set: { "data.value": d.max } })}</div>`;
+    case "kda": return `<div class="grid2">${["k", "d", "a"].map((k) => `<div class="row"><span style="width:14px;font-weight:800">${k.toUpperCase()}</span>${b("−", "widget_update", inc(`data.${k}`, -1))}${b("+", "widget_update", inc(`data.${k}`, 1), "pri")}</div>`).join("")}</div>`;
+    case "checklist": return `<div style="display:flex;flex-direction:column;gap:3px">${d.items.map((it, i) => `<button class="btn sm" style="text-align:left" ${liveAttr("widget_update", { ref, set: { [`data.items.${i}.done`]: !it.done } })}>${it.done ? "☑" : "☐"} ${esc(it.text)}</button>`).join("")}</div>`;
+    default: return "";
+  }
+}
+function botHint(w) {
+  const k = w.key || "<clave>";
+  const lines = [`<code>!mostrar ${k}</code> · <code>!ocultar ${k}</code>`];
+  if (w.type === "counter") lines.unshift(`<code>!contador ${k} +1 | -1 | 25 | reset</code>`);
+  if (w.type === "poll") lines.unshift(`<code>!voto ${k} 2</code> (suma 1 a la opción 2) · <code>!voto ${k} 2 +5</code> · <code>!voto ${k} reset</code>`);
+  if (w.type === "timer") lines.unshift(`<code>!timer ${k} start | pause | reset | 120</code>`);
+  if (w.type === "text" && w.id === "text") lines.unshift("<code>!texto &lt;mensaje&gt;</code>");
+  if (w.type === "image" && w.id === "image") lines.unshift("<code>!imagen &lt;https://…&gt;</code>");
+  return lines.join("<br>");
+}
+function renderInspector() {
+  inspectorStale = false;
+  const el = $("inspector");
+  const w = selectedWidget();
+  if (!w) {
+    el.innerHTML = `<div class="empty"><div style="font-size:30px">🧩</div><b>Ningún widget seleccionado</b><div style="margin-top:6px">Haz clic en un widget del lienzo o de la lista, o añade uno desde <b>Presets</b>.</div></div>`;
+    return;
+  }
+  const def = TYPES[w.type], rs = resolveStyle(w);
+  const ov = (k) => (w.style[k] != null ? `<button class="reset" data-reset="style.${k}">usar tema</button>` : "");
+  const sec = (id, title, body) => `<details class="sec" data-sec="${id}"${inspectorOpen[id] ? " open" : ""}><summary>${title}</summary><div class="sec-body">${body}</div></details>`;
+  const live = liveActionsHtml(w);
+  const themeGroups = {};
+  for (const [id, t] of Object.entries(THEMES)) (themeGroups[t.group] ||= []).push([id, t.label]);
+  const themeSel = `<div class="f"><label>Tema visual <span class="dim">(cambiarlo restablece el estilo)</span></label><select class="fld" data-f="style.theme" data-k="select">${Object.entries(themeGroups).map(([g, items]) => `<optgroup label="${attr(g)}">${items.map(([id, l]) => `<option value="${id}"${id === rs.themeId ? " selected" : ""}>${esc(l)}</option>`).join("")}</optgroup>`).join("")}</select></div>`;
+  const fontSel = `<div class="f"><label>Fuente${ov("font")}</label><select class="fld" data-f="style.font" data-k="select">${FONTS.map(([id, l]) => `<option value="${id}"${id === rs.font ? " selected" : ""}>${esc(l)}</option>`).join("")}</select><div class="fontsample" style="font-family:${attr((FONT_BY_ID[rs.font] || FONT_BY_ID.inter).css)}">Aa Bb 123 ¡Hola, chat!</div></div>`;
+  const sn = (label, k, min, max, step = 1) => numHtml(label, `style.${k}`, rs[k] ?? 0, min, max, step, { reset: ov(k) });
+  const styleBody = themeSel + fontSel
+    + `<div class="f2">${colorHtml("Color de texto", "style.color", rs.color, ov("color"))}${colorHtml("Color de acento", "style.accent", rs.accent, ov("accent"))}</div>`
+    + selHtml("Fondo", "style.bgMode", rs.bgMode, [["none", "Sin fondo"], ["solid", "Sólido"], ["gradient", "Degradado"], ["glass", "Cristal"]], ov("bgMode"))
+    + `<div class="f2">${colorHtml("Color fondo", "style.bg", rs.bg, ov("bg"))}${colorHtml("Color fondo 2", "style.bg2", rs.bg2, ov("bg2"))}</div>`
+    + sn("Opacidad del fondo (%)", "bgAlpha", 0, 100)
+    + sn("Grosor del borde", "borderW", 0, 16) + colorHtml("Color del borde", "style.borderColor", rs.borderColor || rs.accent, ov("borderColor"))
+    + sn("Redondeo", "radius", 0, 80)
+    + sn("Contorno del texto", "outlineW", 0, 16) + colorHtml("Color del contorno", "style.outlineColor", rs.outlineColor, ov("outlineColor"))
+    + selHtml("Sombra", "style.shadow", rs.shadow, SHADOWS, ov("shadow"))
+    + numHtml("Relleno interior (px)", "style.pad", rs.pad ?? (rs.bgMode !== "none" || rs.borderW > 0 ? 18 : 0), 0, 90, 1, { reset: ov("pad") })
+    + `<button class="btn sm" data-reset-style="1">↺ Restablecer todo el estilo al del tema</button>`;
+  const posGrid = `<div class="poscell">${[[12, 12], [50, 12], [88, 12], [12, 50], [50, 50], [88, 50], [12, 88], [50, 88], [88, 88]].map(([x, y]) => `<button data-pos="${x},${y}" title="${x}%, ${y}%"></button>`).join("")}</div>`;
+  const curCanvas = draftState.canvas === "9:16" ? "9:16" : "16:9";
+  const otherCanvas = curCanvas === "9:16" ? "16:9" : "9:16";
+  const curL = (w.layouts && w.layouts[curCanvas]) || { x: w.x, y: w.y, scale: w.scale, rotation: w.rotation, opacity: w.opacity, enabled: true };
+  const posBody = `<div class="row wrap" style="justify-content:space-between"><span class="fmt-tag">📐 Formato: ${curCanvas} (${curCanvas === "9:16" ? "Vertical" : "Horizontal"})</span><label class="row" style="gap:5px;font-size:11px"><input type="checkbox" data-f="layoutEnabled" data-k="bool"${curL.enabled !== false ? " checked" : ""}> Activo en ${curCanvas}</label></div>`
+    + `<div class="row" style="align-items:flex-start;gap:12px"><div class="grow" style="display:flex;flex-direction:column;gap:8px">${numHtml("Posición X (%)", "x", curL.x, -20, 120, 0.1)}${numHtml("Posición Y (%)", "y", curL.y, -20, 120, 0.1)}</div><div><div class="dim" style="font-size:11px;margin-bottom:3px">Atajos</div>${posGrid}</div></div>`
+    + numHtml("Escala", "scale", curL.scale, 0.1, 6, 0.05) + numHtml("Rotación (°)", "rotation", curL.rotation, -180, 180, 1) + numHtml("Opacidad (%)", "opacity", curL.opacity, 0, 100, 1)
+    + `<button class="btn sm" data-copy-layout="1">⇄ Copiar esta posición/escala a ${otherCanvas}</button>`
+    + `<div class="dim" style="font-size:11px">Cada formato guarda su propia posición, escala y visibilidad.</div>`;
+  const animBody = selHtml("Animación de entrada", "animIn", w.animIn, ANIM_IN) + selHtml("Animación continua", "animLoop", w.animLoop, ANIM_LOOP)
+    + numHtml("Ocultar solo tras (seg, 0 = nunca)", "autoHideSec", Math.round(w.autoHideMs / 1000), 0, 3600, 1, { noSlider: true })
+    + `<button class="btn sm" data-replay="1">▶ Probar animación</button>`;
+  const botBody = `<div class="f"><label>Clave para comandos de Discord</label><input class="fld" data-f="key" data-k="text" maxlength="24" placeholder="ej. muertes" value="${attr(w.key)}"></div><div class="muted" style="font-size:12px;line-height:1.7">${botHint(w)}</div>`
+    + `<div class="dim" style="font-size:11px">Solo minúsculas, números, - y _. Con la clave, los mods controlan este widget desde Discord.</div>`;
+  el.innerHTML = `<div class="insp-head"><span style="font-size:20px">${def.icon}</span><input class="fld grow" data-f="name" data-k="text" maxlength="40" value="${attr(w.name)}" title="Nombre del widget"><button class="btn sm ${w.visible ? "ok" : ""}" ${liveAttr("widget_show", { ref: w.id, visible: !w.visible })} title="Mostrar / ocultar en vivo">${w.visible ? "👁️ Visible" : "🙈 Oculto"}</button></div>`
+    + (live ? sec("live", "⚡ Acciones en vivo", `<div class="dim" style="font-size:11px">Se publican al instante, sin “Aplicar”.</div>${live}`) : "")
+    + sec("content", `📝 Contenido · ${def.label}`, def.fields.filter((f) => !f.hid).map((f) => fieldHtml(f, w.data[f.k], `data.${f.k}`)).join("")
+      + (w.type === "embed" ? `<button class="btn sm" data-reload-frame="1">🔄 Recargar widget externo</button><div class="code-help">Acepta URLs <code>https://</code> de widgets externos (StreamElements, TikFinity, relojes, animaciones web, etc.). Si una web bloquea iframes, no se mostrará.</div>` : "")
+      + (w.type === "custom" ? `<button class="btn sm pri" data-reload-frame="1">▶ Ejecutar / Recargar código</button><div class="code-help">${w.data.lang === "python" ? "Python corre aislado vía Pyodide. Funciones: <code>render(html)</code>, <code>set_text(txt)</code>, <code>get_state()</code>, <code>on_state(fn)</code>, <code>set_interval(fn, ms)</code>." : (w.data.lang === "html" ? "HTML/CSS/JS corre aislado en sandbox. Helpers: <code>window.overlayState</code>, <code>onOverlayState(fn)</code>, <code>render(html)</code>." : "Se renderiza de forma segura sin JavaScript en un marco aislado.")}</div>` : ""))
+    + sec("pos", "📐 Posición y tamaño", posBody)
+    + sec("style", "🎨 Estilo y fuente", styleBody)
+    + sec("anim", "✨ Animación y duración", animBody)
+    + sec("bot", "🤖 Comandos / bot", botBody)
+    + `<div class="sec-body" style="border-top:1px solid var(--line)"><div class="row wrap"><button class="btn sm" data-act="dup">⧉ Duplicar</button><button class="btn sm" data-act="front">⬆ Al frente</button><button class="btn sm" data-act="back">⬇ Al fondo</button><button class="btn sm bad" data-act="del">🗑 Eliminar</button></div>
+      <div class="row"><input id="presetNameInput" class="fld" maxlength="40" placeholder="Nombre para guardar como preset"><button class="btn sm" data-act="savepreset">⭐ Guardar</button></div></div>`;
+}
+function syncPositionInputs(w) {
+  const insp = $("inspector");
+  for (const k of ["x", "y"]) insp.querySelectorAll(`[data-f="${k}"]`).forEach((i) => { i.value = Math.round(w[k] * 10) / 10; });
+}
+function commitWidgetEdit(w) {
+  syncWidgetLayoutFromTop(w, draftState.canvas);
+  const clean = sanitizeWidget(w, draftState.canvas);
+  if (!clean) return null;
+  const i = draftState.widgets.findIndex((x) => x.id === w.id);
+  if (i < 0) return null;
+  draftState.widgets[i] = clean;
+  return clean;
+}
+function onInspectorInput(e) {
+  const el = e.target.closest("[data-f]");
+  if (!el) return;
+  const w = clone(selectedWidget() || {});
+  if (!w.id) return;
+  const path = el.dataset.f, kind = el.dataset.k;
+  let v;
+  if (kind === "bool") v = el.checked;
+  else if (kind === "num") { if (el.value === "" || !Number.isFinite(Number(el.value))) return; v = Number(el.value); }
+  else v = el.value;
+  let rerender = false;
+  if (path === "autoHideSec") setPath(w, "autoHideMs", Math.round(v * 1000));
+  else if (path === "layoutEnabled") { const c = draftState.canvas === "9:16" ? "9:16" : "16:9"; if (!w.layouts) w.layouts = {}; w.layouts[c] = { ...asObj(w.layouts[c]), x: w.x, y: w.y, scale: w.scale, rotation: w.rotation, opacity: w.opacity, enabled: !!v }; }
+  else if (path === "data.lang") { setPath(w, path, v); rerender = true; }
+  else if (path === "style.theme") { w.style = sanitizeStyle({ theme: v }); rerender = true; }
+  else if (kind === "asset") { setPath(w, path, v); rerender = true; }
+  else if (kind === "asseturl") { setPath(w, path, v.trim()); }
+  else if (kind === "color" && path.startsWith("style.")) setPath(w, path, v);
+  else if (path === "key") setPath(w, path, v.toLowerCase());
+  else setPath(w, path, v);
+  const clean = commitWidgetEdit(w);
+  if (!clean) return;
+  if (kind === "num" || path === "x" || path === "y") {
+    const shown = path === "autoHideSec" ? Math.round(clean.autoHideMs / 1000) : getPath(clean, path);
+    el.parentElement.querySelectorAll("[data-f]").forEach((i) => { if (i !== el && i.dataset.k === "num") i.value = shown; });
+  }
+  if (path === "style.font") {
+    const sample = el.parentElement.querySelector(".fontsample");
+    if (sample) sample.style.fontFamily = (FONT_BY_ID[clean.style.font] || FONT_BY_ID.inter).css;
+  }
+  markDirty();
+  renderEditorStage();
+  renderLayers();
+  if (rerender) renderInspector();
+}
+function onInspectorChange(e) {
+  const el = e.target.closest("[data-f]");
+  if (!el || (el.dataset.k !== "num" && el.dataset.f !== "key")) return;
+  const w = selectedWidget();
+  if (!w) return;
+  const path = el.dataset.f === "autoHideSec" ? null : el.dataset.f;
+  if (path) { const v = getPath(w, path); if (v !== undefined) el.value = v; }
+}
+function onInspectorClick(e) {
+  const t = e.target;
+  const liveBtn = t.closest("[data-live]");
+  if (liveBtn) {
+    try { const { op, patch } = JSON.parse(liveBtn.dataset.live); publishOp(safeStr(op, 30), patch); } catch (_) {}
+    return;
+  }
+  const w = selectedWidget();
+  if (!w) return;
+  const reset = t.closest("[data-reset]");
+  if (reset) { const x = clone(w); setPath(x, reset.dataset.reset, null); commitWidgetEdit(x); markDirty(); onModelChanged({ inspector: true }); return; }
+  if (t.closest("[data-reset-style]")) { const x = clone(w); x.style = sanitizeStyle({}); commitWidgetEdit(x); markDirty(); onModelChanged({ inspector: true }); return; }
+  const pos = t.closest("[data-pos]");
+  if (pos) { const [px, py] = pos.dataset.pos.split(",").map(Number); const x = clone(w); x.x = px; x.y = py; commitWidgetEdit(x); markDirty(); renderEditorStage(); syncPositionInputs(x); return; }
+  const add = t.closest("[data-add]");
+  if (add) {
+    const x = clone(w), f = TYPES[w.type].fields.find((ff) => `data.${ff.k}` === add.dataset.add);
+    const arr = getPath(x, add.dataset.add);
+    if (f && Array.isArray(arr) && arr.length < f.max) {
+      const row = {}; for (const sf of f.sub) row[sf.k] = sf.d;
+      if (sf0(f)) row[sf0(f)] = `${f.sub[0].d} ${arr.length + 1}`;
+      arr.push(row); commitWidgetEdit(x); markDirty(); onModelChanged({ inspector: true });
+    }
+    return;
+  }
+  const del = t.closest("[data-del]");
+  if (del) {
+    const parts = del.dataset.del.split("."), idx = Number(parts.pop()), x = clone(w), arr = getPath(x, parts.join("."));
+    if (Array.isArray(arr) && arr.length > 0) { arr.splice(idx, 1); commitWidgetEdit(x); markDirty(); onModelChanged({ inspector: true }); }
+    return;
+  }
+  const up = t.closest("[data-upload]");
+  if (up) { uploadForField(up.dataset.upload); return; }
+  if (t.closest("[data-replay]")) { replayAnim(w.id); return; }
+  if (t.closest("[data-reload-frame]")) { frameReloadNonce.set(w.id, (frameReloadNonce.get(w.id) || 0) + 1); renderEditorStage(); return; }
+  if (t.closest("[data-copy-layout]")) {
+    const cur = draftState.canvas === "9:16" ? "9:16" : "16:9", other = cur === "9:16" ? "16:9" : "9:16";
+    const x = clone(w); x.layouts[other] = { ...x.layouts[cur] };
+    commitWidgetEdit(x); markDirty(); onModelChanged({ inspector: true });
+    return;
+  }
+  const act = t.closest("[data-act]");
+  if (act) doWidgetAction(act.dataset.act, w);
+}
+function sf0(f) { return f.sub[0] && f.sub[0].t === "text" ? f.sub[0].k : null; }
+function uploadForField(path) {
+  const input = document.createElement("input");
+  input.type = "file"; input.accept = "image/png,image/jpeg,image/webp,image/gif";
+  input.addEventListener("change", async () => {
+    const ids = await handleAssetFiles(input.files);
+    const w = selectedWidget();
+    if (ids && ids.length && w) { const x = clone(w); setPath(x, path, `asset:${ids[0]}`); commitWidgetEdit(x); markDirty(); onModelChanged({ inspector: true }); }
+  });
+  input.click();
+}
+function doWidgetAction(act, w) {
+  const arr = draftState.widgets, i = arr.findIndex((x) => x.id === w.id);
+  if (act === "del") { arr.splice(i, 1); selectedId = null; }
+  else if (act === "dup") {
+    if (arr.length >= MAX_WIDGETS) return;
+    const c = clone(w); c.id = uid("w_"); c.key = ""; c.name = `${w.name} (copia)`.slice(0, 40);
+    syncWidgetLayoutFromTop(c, draftState.canvas);
+    for (const L of Object.values(c.layouts)) { L.x = Math.min(115, L.x + 3); L.y = Math.min(115, L.y + 3); }
+    const nw = sanitizeWidget(c, draftState.canvas); if (!nw) return;
+    arr.splice(i + 1, 0, nw); selectedId = nw.id;
+  } else if (act === "front") { arr.push(arr.splice(i, 1)[0]); }
+  else if (act === "back") { arr.unshift(arr.splice(i, 1)[0]); }
+  else if (act === "savepreset") {
+    const nameEl = $("presetNameInput"), label = (nameEl && nameEl.value.trim()) || w.name;
+    const up = sanitizeUserPreset({ id: uid("u_"), label, widget: w });
+    if (up) { userPresets.push(up); saveUserPresets(); renderPresets(); if (nameEl) nameEl.value = ""; }
+    return;
+  }
+  markDirty(); onModelChanged({ inspector: true });
+}
+
+function layoutStageBox() {
+  const box = $("stageBox"), size = canvasSize(draftState.canvas), ratio = size.w / size.h;
+  const wrap = box.parentElement;
+  const availW = Math.max(240, (wrap.clientWidth || 960) - 20);
+  const availH = Math.max(260, (window.innerHeight || 800) - 250);
+  const w = Math.min(availW, availH * ratio);
+  box.style.width = `${Math.round(w)}px`;
+  box.style.height = `${Math.round(w / ratio)}px`;
+}
+function relayoutEditorStage() {
+  layoutStageBox();
+  fitStage($("stageBox"), $("previewStage"), draftState.canvas);
+}
+function renderEditorStage() {
+  const box = $("stageBox"), stage = $("previewStage");
+  const c = draftState.canvas === "9:16" ? "9:16" : "16:9";
+  document.querySelectorAll(".aspect-btn").forEach((b) => b.classList.toggle("on", b.dataset.aspect === c));
+  box.classList.toggle("portrait", c === "9:16");
+  layoutStageBox();
+  renderStage(stage, draftState, { editor: true, selectedId, showHidden: ui.showHidden });
+  fitStage(box, stage, draftState.canvas);
+}
+let inspectorStale = false;
+function inspectorBusy() {
+  const a = document.activeElement, insp = $("inspector");
+  return !!(a && insp && insp.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+}
+function onModelChanged(opts = {}) {
+  renderEditorStage();
+  renderLayers();
+  if (opts.inspector) {
+    if (opts.soft && inspectorBusy()) inspectorStale = true;
+    else renderInspector();
+  }
+  updateDraftBadge();
+}
+function updateDraftBadge() {
+  const el = $("draftStatusBadge");
+  if (!el) return;
+  if (draftDirty) { el.textContent = `BORRADOR sin aplicar (base rev ${liveState.rev})`; el.className = "pill warn"; }
+  else { el.textContent = `Sincronizado (rev ${liveState.rev})`; el.className = "pill ok"; }
+  $("undoBtn").disabled = histIdx <= 0 && !histTimer;
+  $("redoBtn").disabled = histIdx >= hist.length - 1;
+}
+function widgetIcon(w) {
+  const def = TYPES[w.type];
+  if (w.type === "badge") return (GAME_BY_ID[w.data.game] || GAME_BY_ID.other).icon;
+  if ((w.type === "counter" || w.type === "hearts") && w.data.icon) return w.data.icon;
+  return def.icon;
+}
+function selectWidget(id) {
+  if (selectedId === id) return;
+  selectedId = id;
+  renderEditorStage(); renderLayers(); renderInspector();
+}
+function renderLayers() {
+  const list = $("layerList");
+  if (!draftState.widgets.length) { list.innerHTML = `<div class="empty" style="margin:0">Lienzo vacío. Pulsa “＋ Añadir widget / preset”.</div>`; return; }
+  list.innerHTML = [...draftState.widgets].reverse().map((w) => {
+    const quick = w.type === "counter"
+      ? `<button class="mini" ${liveAttr("counter_update", { ref: w.id, mode: "delta", delta: -w.data.step, show: false })} title="Restar">−</button><span style="min-width:22px;text-align:center;font-weight:800">${w.data.value}</span><button class="mini" ${liveAttr("counter_update", { ref: w.id, mode: "delta", delta: w.data.step, show: false })} title="Sumar">+</button>` : "";
+    return `<div class="layer${w.id === selectedId ? " sel" : ""}${w.visible ? "" : " off"}" data-id="${attr(w.id)}">
+      <span class="ic">${esc(widgetIcon(w))}</span><span class="nm" title="${attr(w.name)}">${esc(w.name)}${w.key ? ` <span class="dim" style="font-weight:400">·${esc(w.key)}</span>` : ""}</span>${quick}
+      <button class="mini" ${liveAttr("widget_show", { ref: w.id, visible: !w.visible })} title="${w.visible ? "Ocultar" : "Mostrar"} en vivo">${w.visible ? "👁️" : "🙈"}</button>
+      <button class="mini" data-move="up" title="Subir capa">▲</button><button class="mini" data-move="down" title="Bajar capa">▼</button></div>`;
+  }).join("");
+}
+function onLayerClick(e) {
+  const live = e.target.closest("[data-live]");
+  if (live) { try { const { op, patch } = JSON.parse(live.dataset.live); publishOp(safeStr(op, 30), patch); } catch (_) {} return; }
+  const row = e.target.closest(".layer[data-id]");
+  if (!row) return;
+  const id = row.dataset.id, mv = e.target.closest("[data-move]");
+  if (mv) {
+    const arr = draftState.widgets, i = arr.findIndex((w) => w.id === id), j = mv.dataset.move === "up" ? i + 1 : i - 1;
+    if (i >= 0 && j >= 0 && j < arr.length) { [arr[i], arr[j]] = [arr[j], arr[i]]; markDirty(); onModelChanged({ inspector: false }); }
+    return;
+  }
+  selectWidget(id);
+}
+
+let presetGroup = "Todos";
+function renderPresets() {
+  const q = ($("presetSearch").value || "").trim().toLowerCase();
+  const groups = ["Todos", ...new Set(PRESETS.map((p) => p.group))];
+  $("presetChips").innerHTML = groups.map((g) => `<button class="chip${g === presetGroup ? " on" : ""}" data-group="${attr(g)}">${esc(g)}</button>`).join("");
+  const match = (txt) => !q || txt.toLowerCase().includes(q);
+  const packs = PACKS.filter((p) => match(`${p.label} ${p.desc} pack`));
+  $("packSection").classList.toggle("hidden", packs.length === 0 || (presetGroup !== "Todos"));
+  $("packGrid").innerHTML = packs.map((p) => `<button class="preset" data-pack="${p.id}"><b>${p.icon} ${esc(p.label)}</b><span>${esc(p.desc)}</span></button>`).join("");
+  const items = PRESETS.filter((p) => (presetGroup === "Todos" || p.group === presetGroup) && match(`${p.label} ${p.group} ${TYPES[p.type].label}`));
+  $("presetGrid").innerHTML = items.map((p) => `<button class="preset" data-preset="${p.id}"><b>${p.icon} ${esc(p.label)}</b><span>${esc(TYPES[p.type].label)}</span></button>`).join("") || `<div class="dim">Sin resultados.</div>`;
+  const ups = userPresets.filter((p) => match(p.label));
+  $("userPresetGrid").innerHTML = ups.map((p) => `<div class="preset" style="position:relative"><button class="preset" style="border:0;padding:0;background:none;width:100%" data-upreset="${p.id}"><b>⭐ ${esc(p.label)}</b><span>${esc(TYPES[p.widget.type].label)}</span></button><button class="mini" style="position:absolute;top:4px;right:4px" data-udel="${p.id}" title="Borrar">✕</button></div>`).join("") || `<div class="dim" style="grid-column:1/-1;font-size:12px">Aún no tienes. Selecciona un widget y pulsa “⭐ Guardar” en el inspector.</div>`;
+}
+function renderAssetGrid() {
+  const grid = $("assetGrid");
+  if (!grid) return;
+  grid.innerHTML = [...assets.values()].map((a) => `<div class="asset"><img src="${attr(a.uri)}" alt=""><div class="nm" title="${attr(a.name)}">${esc(a.name)}</div><div class="row"><button class="btn sm grow" data-useasset="${a.id}">Usar</button><button class="mini" data-delasset="${a.id}" title="Borrar">🗑</button></div></div>`).join("")
+    || `<div class="dim" style="grid-column:1/-1;font-size:12px">Sin imágenes todavía.</div>`;
+}
+function refreshAssetPickers() {
+  const w = selectedWidget();
+  if (!w || !TYPES[w.type].fields.some((f) => f.t === "asset")) return;
+  if (inspectorBusy()) inspectorStale = true; else renderInspector();
+}
+
+const drag = { active: false, id: null, dx: 0, dy: 0, pid: null };
+function pointerPct(e) {
+  const stage = $("previewStage"), r = stage.getBoundingClientRect();
+  if (!r.width || !r.height) return null;
+  return { x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 };
+}
+function snapPos(x, y) {
+  let gx = false, gy = false;
+  if (ui.snap) {
+    if (ui.grid) { x = Math.round(x / 5) * 5; y = Math.round(y / 5) * 5; }
+    if (Math.abs(x - 50) < 1.4) { x = 50; gx = true; }
+    if (Math.abs(y - 50) < 1.4) { y = 50; gy = true; }
+  }
+  $("guideV").style.display = gx ? "block" : "none";
+  $("guideH").style.display = gy ? "block" : "none";
+  return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
+}
+function moveSelectedTo(x, y) {
+  const w = clone(selectedWidget() || {});
+  if (!w.id) return;
+  const p = snapPos(x, y);
+  w.x = p.x; w.y = p.y;
+  const clean = commitWidgetEdit(w);
+  if (!clean) return;
+  markDirty();
+  renderEditorStage();
+  syncPositionInputs(clean);
+}
+function onStagePointerDown(e) {
+  if (e.button !== undefined && e.button !== 0) return;
+  const p = pointerPct(e);
+  if (!p) return;
+  const wgEl = e.target.closest && e.target.closest(".wg[data-wid]");
+  if (wgEl) {
+    const id = wgEl.dataset.wid;
+    if (selectedId !== id) selectWidget(id);
+    const w = selectedWidget();
+    drag.dx = w ? w.x - p.x : 0; drag.dy = w ? w.y - p.y : 0;
+  } else if (ui.place && selectedWidget()) {
+    drag.dx = 0; drag.dy = 0;
+    moveSelectedTo(p.x, p.y);
+  } else {
+    selectWidget(null);
+    return;
+  }
+  drag.active = true; drag.pid = e.pointerId;
+  try { $("stageBox").setPointerCapture(e.pointerId); } catch (_) {}
+  e.preventDefault();
+}
+let moveFrame = 0, movePending = null;
+function flushPointerMove() {
+  moveFrame = 0;
+  const p = movePending; movePending = null;
+  if (!p) return;
+  $("coordReadout").textContent = `x ${p.x.toFixed(1)}% · y ${p.y.toFixed(1)}%`;
+  if (drag.active) moveSelectedTo(p.x + drag.dx, p.y + drag.dy);
+}
+function onStagePointerMove(e) {
+  const p = pointerPct(e);
+  if (!p) { $("coordReadout").textContent = "x — · y —"; return; }
+  movePending = p;
+  if (!moveFrame) moveFrame = requestAnimationFrame(flushPointerMove);
+}
+function onStagePointerUp(e) {
+  if (!drag.active) return;
+  if (moveFrame) { cancelAnimationFrame(moveFrame); flushPointerMove(); }
+  drag.active = false;
+  $("guideV").style.display = "none"; $("guideH").style.display = "none";
+  try { $("stageBox").releasePointerCapture(e.pointerId); } catch (_) {}
+  histCommit(); updateDraftBadge();
+}
+function typingInField(e) {
+  const t = e.target;
+  if (t && t.closest && t.closest("#bgPanel")) return true; // los controles del fondo no deben mover widgets con las flechas
+  return t && (t.tagName === "INPUT" && !["checkbox", "range", "color"].includes(t.type) || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+}
+let bgController = null;
+// Fondo local del editor: soporta ajustes independientes por formato (16:9 / 9:16) y nunca se publica por MQTT.
+function initBackgroundLayer() {
+  const KEY_V1 = "ts_bg_prefs_v1";
+  const KEY_V2 = "ts_bg_prefs_v2";
+  const FITS = ["cover", "contain", "fill"];
+  const clampI = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : d; };
+  const isHttps = (u) => typeof u === "string" && u.length <= 500 && !/\s/.test(u) && /^https:\/\/[^/]+/i.test(u);
+  const defPref = () => ({ opacity: 100, zoom: 100, x: 0, y: 0, fit: "cover", mirror: false, show: true, url: "", mode: "media" });
+  const parsePref = (raw) => {
+    const r = asObj(raw);
+    return {
+      opacity: clampI(r.opacity, 10, 100, 100), zoom: clampI(r.zoom, 100, 300, 100),
+      x: clampI(r.x, -50, 50, 0), y: clampI(r.y, -50, 50, 0),
+      fit: FITS.includes(r.fit) ? r.fit : "cover", mirror: r.mirror === true, show: r.show !== false,
+      url: isHttps(r.url) ? r.url : "", mode: r.mode === "embed" ? "embed" : "media"
+    };
+  };
+  const prefsByCanvas = { "16:9": defPref(), "9:16": defPref() };
+  try {
+    const v2 = JSON.parse(localStorage.getItem(KEY_V2) || "null");
+    if (v2 && typeof v2 === "object") {
+      prefsByCanvas["16:9"] = parsePref(v2["16:9"]);
+      prefsByCanvas["9:16"] = parsePref(v2["9:16"]);
+    } else {
+      const v1 = parsePref(JSON.parse(localStorage.getItem(KEY_V1) || "{}"));
+      prefsByCanvas["16:9"] = { ...v1 };
+      prefsByCanvas["9:16"] = { ...v1 };
+    }
+  } catch (_) {}
+  const curKey = () => (draftState.canvas === "9:16" ? "9:16" : "16:9");
+  const curPrefs = () => prefsByCanvas[curKey()];
+  const savePrefs = () => {
+    try {
+      localStorage.setItem(KEY_V2, JSON.stringify(prefsByCanvas));
+      localStorage.setItem(KEY_V1, JSON.stringify(curPrefs()));
+    } catch (_) {}
+  };
+  const layer = $("bgLayer"), status = $("bgStatus"), matchBtn = $("bgMatchAspectBtn");
+  let src = { kind: null, stream: null, objectUrl: null, el: null, label: "", w: 0, h: 0 };
+  let detectedAspect = null;
+  const say = (t) => { status.textContent = t; };
+  const DEFAULT_MSG = "Sin fondo. Abre tu live en otra ventana o pestaña y pulsa «Capturar». Solo lo ves tú: no se envía al overlay ni al stream.";
+
+  function stop() {
+    if (src.stream) src.stream.getTracks().forEach((t) => t.stop());
+    if (src.objectUrl) URL.revokeObjectURL(src.objectUrl);
+    if (src.el && src.el.tagName === "VIDEO") { try { src.el.pause(); } catch (_) {} src.el.srcObject = null; src.el.removeAttribute("src"); }
+    src = { kind: null, stream: null, objectUrl: null, el: null, label: "", w: 0, h: 0 };
+    detectedAspect = null;
+    matchBtn.classList.add("hidden");
+    layer.textContent = "";
+  }
+  function syncInputs() {
+    const p = curPrefs();
+    $("bgOpacity").value = p.opacity; $("bgZoom").value = p.zoom; $("bgX").value = p.x; $("bgY").value = p.y;
+    $("bgFit").value = p.fit; $("bgMirror").checked = p.mirror; $("bgShow").checked = p.show; $("bgUrlInput").value = p.url;
+  }
+  function apply() {
+    const p = curPrefs();
+    layer.style.setProperty("--bgo", String(p.opacity / 100));
+    layer.style.setProperty("--bgz", String(p.zoom / 100));
+    layer.style.setProperty("--bgx", `${p.x}%`); layer.style.setProperty("--bgy", `${p.y}%`);
+    layer.style.setProperty("--bgfit", p.fit);
+    if (src.el) src.el.classList.toggle("mirror", p.mirror);
+    layer.classList.toggle("hidden", !src.kind || !p.show);
+    $("bgOpacityVal").textContent = `${p.opacity}%`; $("bgZoomVal").textContent = `${p.zoom}%`;
+    $("bgXVal").textContent = `${p.x}%`; $("bgYVal").textContent = `${p.y}%`;
+    $("bgToggleBtn").classList.toggle("on", !!src.kind);
+  }
+  function install(kind, el, extras) {
+    stop();
+    el.classList.add("bgmedia");
+    layer.appendChild(el);
+    src = { kind, stream: null, objectUrl: null, el, label: "", w: 0, h: 0, ...extras };
+    apply();
+  }
+  function ratioNote(w, h) {
+    if (!w || !h) { detectedAspect = null; matchBtn.classList.add("hidden"); return ""; }
+    const size = canvasSize(draftState.canvas), want = size.w / size.h, got = w / h;
+    detectedAspect = h > w ? "9:16" : "16:9";
+    const mismatch = Math.abs(got - want) / want > 0.04;
+    matchBtn.classList.toggle("hidden", !mismatch || detectedAspect === curKey());
+    if (!matchBtn.classList.contains("hidden")) matchBtn.textContent = `📐 Cambiar lienzo a ${detectedAspect}`;
+    return mismatch
+      ? ` ⚠️ La proporción (${got.toFixed(2)}) no coincide con el lienzo (${want.toFixed(2)}): ajusta con Zoom, Mover o Ajuste.`
+      : " ✅ La proporción coincide con el lienzo.";
+  }
+  function describe(label, w, h) {
+    src.label = label; src.w = w || 0; src.h = h || 0;
+    say(`${label}${w ? ` · ${w}×${h}` : ""}.${ratioNote(w, h)} Solo en tu editor, no sale al stream.`);
+  }
+
+  async function startStream(getter, kind, label) {
+    if (!navigator.mediaDevices || !window.isSecureContext) { say("⚠️ Este navegador o conexión no permite capturar (hace falta https o localhost)."); return false; }
+    let stream;
+    try { stream = await getter(); }
+    catch (err) { say(err && err.name === "NotAllowedError" ? "Cancelaste el permiso. Vuelve a intentarlo y elige una ventana o pestaña." : `⚠️ No se pudo iniciar (${(err && err.name) || "error"}).`); return false; }
+    const vid = document.createElement("video");
+    vid.muted = true; vid.autoplay = true; vid.playsInline = true; vid.srcObject = stream;
+    install(kind, vid, { stream });
+    const track = stream.getVideoTracks()[0];
+    if (track) track.addEventListener("ended", () => { if (src.stream === stream) { stop(); apply(); say("La captura terminó (dejaste de compartir)."); } });
+    vid.addEventListener("loadedmetadata", () => describe(label, vid.videoWidth, vid.videoHeight));
+    const p = vid.play(); if (p && p.catch) p.catch(() => {});
+    describe(label);
+    return true;
+  }
+
+  async function listCameras(selectedId) {
+    const sel = $("bgCamSelect");
+    try {
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+      sel.textContent = "";
+      devs.forEach((d, i) => { const o = document.createElement("option"); o.value = d.deviceId; o.textContent = d.label || `Cámara ${i + 1}`; sel.appendChild(o); });
+      if (selectedId) sel.value = selectedId;
+      sel.classList.toggle("hidden", devs.length < 2);
+    } catch (_) { sel.classList.add("hidden"); }
+  }
+  async function startCamera(deviceId) {
+    const ok = await startStream(
+      () => navigator.mediaDevices.getUserMedia({ video: deviceId ? { deviceId: { exact: deviceId } } : true, audio: false }),
+      "camera", "Cámara");
+    if (ok) listCameras(deviceId);
+  }
+
+  function loadFile(file) {
+    if (!file) return;
+    const isVideo = /^video\//.test(file.type), isImage = /^image\//.test(file.type);
+    if (!isVideo && !isImage) { say("⚠️ Elige una imagen o un video."); return; }
+    const url = URL.createObjectURL(file);
+    if (isImage) {
+      const img = new Image();
+      img.onload = () => { install("image", img, { objectUrl: url }); describe(`Imagen «${file.name.slice(0, 40)}»`, img.naturalWidth, img.naturalHeight); };
+      img.onerror = () => { URL.revokeObjectURL(url); say("⚠️ No se pudo leer esa imagen."); };
+      img.src = url;
+    } else {
+      const vid = document.createElement("video");
+      vid.muted = true; vid.loop = true; vid.autoplay = true; vid.playsInline = true;
+      vid.onloadedmetadata = () => describe(`Video «${file.name.slice(0, 40)}»`, vid.videoWidth, vid.videoHeight);
+      vid.onerror = () => { if (src.el === vid) stop(); URL.revokeObjectURL(url); apply(); say("⚠️ No se pudo reproducir ese video."); };
+      install("video", vid, { objectUrl: url });
+      vid.src = url;
+      const p = vid.play(); if (p && p.catch) p.catch(() => {});
+    }
+  }
+  function loadUrl(raw, remember) {
+    const url = (raw || "").trim();
+    if (!isHttps(url)) { say("⚠️ La URL debe empezar por https:// y no tener espacios."); return; }
+    const isVideo = /\.(mp4|webm|ogv|mov|m4v)(\?|#|$)/i.test(url);
+    const el = isVideo ? document.createElement("video") : new Image();
+    el.referrerPolicy = "no-referrer";
+    if (isVideo) { el.muted = true; el.loop = true; el.autoplay = true; el.playsInline = true; }
+    const fail = () => { if (src.el === el) stop(); apply(); say("⚠️ No se pudo cargar esa URL (¿bloqueada, no es imagen/video directo?). Si es un live web, prueba «Live Web (iframe)» o «Capturar»."); };
+    el.addEventListener("error", fail);
+    el.addEventListener(isVideo ? "loadedmetadata" : "load", () => describe(isVideo ? "Video por URL" : "Imagen por URL", isVideo ? el.videoWidth : el.naturalWidth, isVideo ? el.videoHeight : el.naturalHeight));
+    install(isVideo ? "video" : "image", el, {});
+    el.src = url;
+    if (isVideo) { const p = el.play(); if (p && p.catch) p.catch(() => {}); }
+    if (remember) { const p = curPrefs(); p.url = url; p.mode = "media"; savePrefs(); }
+  }
+  function loadEmbed(raw, remember) {
+    const url = (raw || "").trim();
+    if (!isHttps(url)) { say("⚠️ La URL debe empezar por https:// y no tener espacios."); return; }
+    const iframe = document.createElement("iframe");
+    iframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation");
+    iframe.setAttribute("referrerpolicy", "no-referrer");
+    iframe.setAttribute("allow", "autoplay; encrypted-media");
+    iframe.src = url;
+    install("embed", iframe, {});
+    describe("Live Web (iframe)");
+    if (remember) { const p = curPrefs(); p.url = url; p.mode = "embed"; savePrefs(); }
+  }
+
+  $("bgToggleBtn").addEventListener("click", () => $("bgPanel").classList.toggle("hidden"));
+  $("bgScreenBtn").addEventListener("click", () => startStream(
+    () => navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false }), "screen", "Captura de pantalla"));
+  $("bgCamBtn").addEventListener("click", () => startCamera(null));
+  $("bgCamSelect").addEventListener("change", (e) => startCamera(e.target.value));
+  $("bgFileBtn").addEventListener("click", () => $("bgFileInput").click());
+  $("bgFileInput").addEventListener("change", (e) => { loadFile(e.target.files && e.target.files[0]); e.target.value = ""; });
+  $("bgUrlBtn").addEventListener("click", () => loadUrl($("bgUrlInput").value, true));
+  $("bgEmbedBtn").addEventListener("click", () => loadEmbed($("bgUrlInput").value, true));
+  $("bgUrlInput").addEventListener("keydown", (e) => { if (e.key === "Enter") loadUrl($("bgUrlInput").value, true); });
+  matchBtn.addEventListener("click", () => { if (detectedAspect) switchCanvas(detectedAspect); });
+  $("bgClearBtn").addEventListener("click", () => { stop(); const p = curPrefs(); p.url = ""; p.mode = "media"; $("bgUrlInput").value = ""; savePrefs(); apply(); say(DEFAULT_MSG); });
+  const bind = (id, key, conv) => $(id).addEventListener("input", (e) => { curPrefs()[key] = conv(e.target); savePrefs(); apply(); });
+  bind("bgOpacity", "opacity", (t) => clampI(t.value, 10, 100, 100));
+  bind("bgZoom", "zoom", (t) => clampI(t.value, 100, 300, 100));
+  bind("bgX", "x", (t) => clampI(t.value, -50, 50, 0));
+  bind("bgY", "y", (t) => clampI(t.value, -50, 50, 0));
+  bind("bgFit", "fit", (t) => (FITS.includes(t.value) ? t.value : "cover"));
+  bind("bgMirror", "mirror", (t) => t.checked);
+  bind("bgShow", "show", (t) => t.checked);
+  $("cleanToggle").addEventListener("click", () => { const on = $("stageBox").classList.toggle("clean"); $("cleanToggle").classList.toggle("on", on); });
+  window.addEventListener("pagehide", stop);
+
+  bgController = {
+    onCanvasChanged() {
+      syncInputs();
+      apply();
+      if (src.kind && src.label) describe(src.label, src.w, src.h);
+    }
+  };
+  syncInputs();
+  apply();
+  const initP = curPrefs();
+  if (initP.url) { if (initP.mode === "embed") loadEmbed(initP.url, false); else loadUrl(initP.url, false); }
+}
+
+function onKeyDown(e) {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); pushDraftToLive(); return; }
+  if (typingInField(e)) return;
+  const w = selectedWidget();
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undoRedo(e.shiftKey ? 1 : -1); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); undoRedo(1); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && w) { e.preventDefault(); doWidgetAction("dup", w); return; }
+  if (e.key === "Escape") { selectWidget(null); return; }
+  if (!w) return;
+  if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); doWidgetAction("del", w); return; }
+  const step = e.shiftKey ? 5 : 0.5, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  if (d) { e.preventDefault(); const x = clone(w); x.x = Math.round((w.x + d[0]) * 10) / 10; x.y = Math.round((w.y + d[1]) * 10) / 10; const c = commitWidgetEdit(x); if (c) { markDirty(); renderEditorStage(); syncPositionInputs(c); } }
+}
+
+function switchCanvas(aspect) {
+  const next = aspect === "9:16" ? "9:16" : "16:9";
+  draftState.canvas = next;
+  draftState.widgets.forEach((w) => syncWidgetTopFromCanvas(w, next));
+  document.querySelectorAll(".aspect-btn").forEach((b) => b.classList.toggle("on", b.dataset.aspect === next));
+  if (bgController) bgController.onCanvasChanged();
+  markDirty();
+  onModelChanged({ inspector: true });
+}
+function copyOverlayUrl(btn, fixedAspect) {
+  const url = new URL(window.location.href);
+  url.search = ""; url.hash = "";
+  url.searchParams.set("mode", "overlay"); url.searchParams.set("room", roomCode);
+  if (fixedAspect) url.searchParams.set("aspect", fixedAspect);
+  for (const k of ["token", "transport", "server"]) { const v = params.get(k); if (v) url.searchParams.set(k, v); }
+  const original = btn.dataset.origLabel || (btn.dataset.origLabel = btn.textContent);
+  const done = (t) => { btn.textContent = t; setTimeout(() => { btn.textContent = original; }, 1800); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url.toString()).then(() => done("✅ Copiado"), () => done("⚠️ Error"));
+  else done("⚠️ Error");
+}
+function initControlUI() {
+  $("controlRoot").classList.remove("hidden");
+  $("roomCodeInput").value = roomCode;
+  try { $("modNameInput").value = localStorage.getItem("ts_mod_name") || ""; } catch (_) {}
+  $("modNameInput").addEventListener("change", (e) => { try { localStorage.setItem("ts_mod_name", e.target.value.trim()); } catch (_) {} publishPresence(); });
+  loadUserPresets();
+
+  document.querySelectorAll("#leftTabs .tab-btn").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+  $("addWidgetBtn").addEventListener("click", () => switchTab("presets"));
+
+  window.switchCanvas = switchCanvas;
+  document.querySelectorAll(".aspect-btn").forEach((btn) => btn.addEventListener("click", () => switchCanvas(btn.dataset.aspect)));
+  const toggle = (id, key, after) => $(id).addEventListener("click", () => { ui[key] = !ui[key]; $(id).classList.toggle("on", ui[key]); if (after) after(); });
+  toggle("placeToggle", "place", () => $("stageBox").classList.toggle("placing", ui.place));
+  toggle("snapToggle", "snap");
+  toggle("gridToggle", "grid", () => { $("gridLayer").style.display = ui.grid ? "block" : "none"; });
+  toggle("ghostToggle", "showHidden", renderEditorStage);
+  $("autoApplyToggle").addEventListener("change", (e) => { ui.autoApply = e.target.checked; if (ui.autoApply && draftDirty) pushDraftToLive(); });
+  $("bgSelect").addEventListener("change", (e) => {
+    const box = $("stageBox");
+    box.className = box.className.replace(/\bbg-\w+\b/g, "").trim() + ` bg-${e.target.value}`;
+  });
+  $("undoBtn").addEventListener("click", () => undoRedo(-1));
+  $("redoBtn").addEventListener("click", () => undoRedo(1));
+  $("applyLiveBtn").addEventListener("click", () => pushDraftToLive());
+  initBackgroundLayer();
+  $("syncFromLiveBtn").addEventListener("click", () => {
+    draftState = clone(liveState); draftDirty = false; histReset();
+    $("conflictBanner").classList.add("hidden"); onModelChanged({ inspector: true });
+  });
+  $("dismissConflictBtn").addEventListener("click", () => $("conflictBanner").classList.add("hidden"));
+
+  const box = $("stageBox");
+  box.addEventListener("pointerdown", onStagePointerDown);
+  box.addEventListener("pointermove", onStagePointerMove);
+  box.addEventListener("pointerup", onStagePointerUp);
+  box.addEventListener("pointercancel", onStagePointerUp);
+  box.addEventListener("pointerleave", () => { if (!drag.active) $("coordReadout").textContent = "x — · y —"; });
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("resize", relayoutEditorStage);
+  if (window.ResizeObserver) new ResizeObserver(relayoutEditorStage).observe(box.parentElement);
+
+  $("layerList").addEventListener("click", onLayerClick);
+  $("inspector").addEventListener("input", onInspectorInput);
+  $("inspector").addEventListener("change", onInspectorChange);
+  $("inspector").addEventListener("click", onInspectorClick);
+  $("inspector").addEventListener("focusout", () => setTimeout(() => { if (inspectorStale && !inspectorBusy()) renderInspector(); }, 0));
+  $("inspector").addEventListener("toggle", (e) => { const d = e.target; if (d.dataset && d.dataset.sec) inspectorOpen[d.dataset.sec] = d.open; }, true);
+  $("showAllBtn").addEventListener("click", () => { draftState.widgets.forEach((w) => { w.visible = true; }); markDirty(); onModelChanged({ inspector: true }); });
+  $("hideAllBtn").addEventListener("click", () => { draftState.widgets.forEach((w) => { w.visible = false; }); markDirty(); onModelChanged({ inspector: true }); });
+  $("clearDraftBtn").addEventListener("click", () => { if (!draftState.widgets.length) return; draftState.widgets = []; selectedId = null; markDirty(); onModelChanged({ inspector: true }); });
+
+  $("presetSearch").addEventListener("input", renderPresets);
+  $("tab-presets").addEventListener("click", (e) => {
+    const g = e.target.closest("[data-group]"); if (g) { presetGroup = g.dataset.group; renderPresets(); return; }
+    const p = e.target.closest("[data-preset]"); if (p) { addPreset(p.dataset.preset); return; }
+    const k = e.target.closest("[data-pack]"); if (k) { addPack(k.dataset.pack); return; }
+    const u = e.target.closest("[data-upreset]"); if (u) { addUserPreset(u.dataset.upreset); return; }
+    const d = e.target.closest("[data-udel]"); if (d) { userPresets = userPresets.filter((x) => x.id !== d.dataset.udel); saveUserPresets(); renderPresets(); }
+  });
+  $("exportPresetsBtn").addEventListener("click", () => { const t = $("presetJson"); t.classList.remove("hidden"); t.value = JSON.stringify(userPresets, null, 1); t.select(); });
+  $("importPresetsBtn").addEventListener("click", () => {
+    const t = $("presetJson");
+    if (t.classList.contains("hidden") || !t.value.trim()) { t.classList.remove("hidden"); t.value = ""; t.focus(); return; }
+    try {
+      const arr = JSON.parse(t.value);
+      if (Array.isArray(arr)) { for (const item of arr.slice(0, 40)) { const up = sanitizeUserPreset(item); if (up) userPresets.push({ ...up, id: uid("u_") }); } userPresets = userPresets.slice(-60); saveUserPresets(); renderPresets(); t.value = ""; t.classList.add("hidden"); }
+    } catch (_) { t.value = "JSON no válido"; }
+  });
+
+  loadLocalAssets();
+  $("assetPickBtn").addEventListener("click", () => $("assetUploadInput").click());
+  $("assetUploadInput").addEventListener("change", async (e) => { await handleAssetFiles(e.target.files); e.target.value = ""; });
+  const drop = $("assetDrop");
+  ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => handleAssetFiles(e.dataTransfer && e.dataTransfer.files));
+  $("assetGrid").addEventListener("click", (e) => {
+    const use = e.target.closest("[data-useasset]");
+    if (use) { const w = addWidgetToDraft("image", { name: "Imagen", x: 50, y: 50, data: { src: `asset:${use.dataset.useasset}` } }); if (w) { markDirty(); onModelChanged({ inspector: true }); } return; }
+    const del = e.target.closest("[data-delasset]"); if (del) deleteAsset(del.dataset.delasset);
+  });
+  $("resendAssetsBtn").addEventListener("click", () => { for (const a of assets.values()) publishAsset(a); $("assetStatus").textContent = `📡 ${assets.size} imagen(es) reenviadas`; });
+
+  $("copyOverlayUrlBtn").addEventListener("click", () => copyOverlayUrl($("copyOverlayUrlBtn"), null));
+  $("copyUrl169Btn").addEventListener("click", () => copyOverlayUrl($("copyUrl169Btn"), "16:9"));
+  $("copyUrl916Btn").addEventListener("click", () => copyOverlayUrl($("copyUrl916Btn"), "9:16"));
+  $("reconnectRoomBtn").addEventListener("click", () => {
+    const val = $("roomCodeInput").value.trim();
+    if (!ROOM_RE.test(val)) { $("roomCodeInput").value = roomCode; const b = $("mqttBadge"); b.textContent = "⚠️ Sala inválida (letras, números, - y _; máx. 64)"; b.className = "pill bad"; return; }
+    roomCode = val;
+    activeModerators.clear(); spamAlerts = [];
+    cancelAllAutoHide();
+    liveState = defaultState(); draftState = clone(liveState); draftDirty = false; selectedId = null; histReset();
+    onModelChanged({ inspector: true }); renderSpamAlerts(); renderPresence();
+    setupBroadcastChannel(); connectMqtt();
+  });
+
+  $("testSpamBtn").addEventListener("click", () => handleIncomingSpamAlert({ alertId: `demo_${Date.now().toString(36)}`, username: "spammer_demo", message: "siganme todos por favor!!!", repeatCount: 3, elapsedSeconds: 11, offenseNumber: 1, suggestedAction: "Silenciar 30s", status: "pending" }));
+
+  const soundGrid = $("soundGrid");
+  soundGrid.innerHTML = SOUND_ITEMS.map((s) => `<button data-sfx="${s.id}" class="sfx"><span class="e">${s.emoji}</span><b style="font-size:12px">${esc(s.label)}</b><span class="dim" style="font-size:10px;font-family:monospace">${esc(s.cmd)}</span></button>`).join("");
+  soundGrid.querySelectorAll(".sfx").forEach((btn) => btn.addEventListener("click", () => {
+    const soundId = btn.dataset.sfx;
+    const envelope = { eventId: newEventId(), senderId: SESSION_ID, type: "sfx", triggeredBy: getModName(), payload: { soundId, volume: masterVolume } };
+    markSeenEvent(envelope.eventId);
+    playSoundEffect(soundId, masterVolume);
+    publishAll("events", envelope, false);
+  }));
+  $("masterVolumeSlider").addEventListener("input", (e) => { masterVolume = Number(e.target.value) / 100; $("masterVolumeLabel").textContent = `${e.target.value}%`; });
+
+  window.addEventListener("pagehide", () => { try { publishAll(`presence/${SESSION_ID}`, "", true); } catch (_) {} });
+  histReset();
+  renderPresets(); renderAssetGrid(); renderSpamAlerts(); renderPresence();
+  onModelChanged({ inspector: true });
+  setInterval(publishPresence, 15000);
+}
+function switchTab(name) {
+  document.querySelectorAll("#leftTabs .tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("hidden", p.id !== `tab-${name}`));
+}
+
+if (MODE === "overlay") {
+  document.body.className = "mode-overlay";
+  $("overlayRoot").classList.remove("hidden");
+  window.addEventListener("resize", () => renderAll());
+  loadLocalAssets();
+} else {
+  initControlUI();
+}
+setupBroadcastChannel();
+preloadSounds();
+renderAll();
+connectMqtt();
+
+})();
+  </script>
+</body>
+</html>
